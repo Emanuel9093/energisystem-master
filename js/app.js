@@ -175,7 +175,8 @@ function renderSetup(id) {
   const ayNow = academicYearNow();
   const years = [];
   for (let y = Math.max(ayNow, LATEST_VERSION); y >= 2018; y--) years.push(y);
-  let start = Math.min(ayNow, Math.max(...years));
+  // Inget år är förvalt: den som inte väljer får annars innevarande år och fel obligatoriska kurser.
+  let start = null;
   let nowTouched = false;
   const nowOptions = (pos) => `
     <option value="1:0" ${pos.p === 0 ? "selected" : ""}>Jag har inte börjat än</option>
@@ -184,13 +185,14 @@ function renderSetup(id) {
     <div class="card choose">
       <div class="setup-head"><img src="${esc(prog.logo)}" alt=""><div><h1>Din studiegång</h1><p class="muted" style="margin:0">${esc(prog.full)}</p></div></div>
       <p>De obligatoriska kurserna ändras lite varje år, och varje årskurs följer studieplanen som gällde det läsåret. Välj när du började så fyller vi i rätt kurser för din årskull.</p>
+      <div class="warn-box" role="note"><strong>Fyll i rätt startår.</strong> Det avgör vilka obligatoriska kurser som läggs in, till exempel vilken Strömningsmekanik du läser och vilket år Ekonomistyrning ligger. Välj året du började på programmet, inte året du skapar kontot. Byter du startår senare flyttas inte kurserna som redan ligger i planen.</div>
       <form id="setup-form" class="setup-form">
         <label class="field">Vilket år började du på programmet?
-          <select name="start">${years.map((y) => `<option ${y === start ? "selected" : ""}>${y}</option>`).join("")}</select>
+          <select name="start" required><option value="" selected disabled>Välj år</option>${years.map((y) => `<option>${y}</option>`).join("")}</select>
         </label>
-        <p class="muted small" id="setup-versions">${esc(versionsText(start))}</p>
+        <p class="muted small" id="setup-versions"></p>
         <label class="field">Vilken period läser du nu?
-          <select name="now">${nowOptions(studyPosition(start))}</select>
+          <select name="now" disabled><option>Välj startår först</option></select>
         </label>
         <label class="check"><input type="checkbox" name="done" checked> Markera obligatoriska kurser före den här perioden som klara</label>
         <p class="muted small" style="margin:0">Kurser i perioden du läser nu blir <em>Läser nu</em> och senare kurser blir <em>Planerad</em>. Har du tagit uppehåll eller läst i en annan takt kan du flytta och ändra kurserna efteråt.</p>
@@ -204,12 +206,14 @@ function renderSetup(id) {
   form.start.onchange = () => {
     start = Number(form.start.value);
     $("#setup-versions").textContent = versionsText(start);
+    form.now.disabled = false;
     if (!nowTouched) form.now.innerHTML = nowOptions(studyPosition(start));
   };
   form.now.onchange = () => { nowTouched = true; };
   app.onclick = (ev) => { if (ev.target.closest("#setup-back")) renderChooseProgram(); };
   form.onsubmit = (ev) => {
     ev.preventDefault();
+    if (!form.start.value) return form.start.reportValidity();
     const [y, p] = form.now.value.split(":").map(Number);
     chooseProgram(id, true, { start: Number(form.start.value), now: { y, p }, markDone: form.done.checked });
   };
