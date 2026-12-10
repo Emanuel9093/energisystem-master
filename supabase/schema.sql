@@ -301,6 +301,24 @@ create or replace trigger check_signup_email
   before insert on auth.users
   for each row execute function public.check_signup_email();
 
+-- Namnet från förfrågan om konto, för den som inte har skolmail. Sidan använder det som
+-- namn i planen när namnet saknas (skolmailen ger namnet direkt: fornamn.efternamn.xxxx@…).
+create or replace function public.my_request_name()
+returns text
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select r.name from public.access_requests r
+  where r.email = lower(auth.jwt() ->> 'email')
+  order by (r.status = 'approved') desc, r.created_at desc
+  limit 1
+$$;
+
+revoke all on function public.my_request_name() from public, anon;
+grant execute on function public.my_request_name() to authenticated;
+
 grant select on public.admins to authenticated;
 grant select, insert, update, delete on public.allowed_emails to authenticated;
 grant insert on public.access_requests to anon, authenticated;

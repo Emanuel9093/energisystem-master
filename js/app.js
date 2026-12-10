@@ -280,6 +280,15 @@ async function afterLogin() {
       store.loadMyPlan(state.user), store.loadClassmates(state.user), store.loadPool(), store.loadGrades(state.user), store.isAdmin(state.user),
       store.loadFriends(state.user),
     ]);
+    // Utan namn syns man inte för andra. Namnet tas från skolmailen (fornamn.efternamn.xxxx@…)
+    // eller, för andra adresser, från förfrågan som administratören godkände.
+    if (!plan.name.trim()) {
+      const name = store.nameFromEmail(state.user.email) || await store.requestedName(state.user);
+      if (name) {
+        plan.name = name;
+        if (!plan.isNew) store.saveMyPlan(state.user, plan).catch((e) => console.warn("Kunde inte spara namnet:", e.message));
+      }
+    }
     Object.assign(state, { plan, allMates: mates, poolRows, grades, admin, friends, requests: null });
     applyProgram(plan.program);
     filterMates();
@@ -558,6 +567,7 @@ function renderPlan() {
           <label class="field">Namn (syns för andra ${who()})
             <input id="p-name" value="${esc(state.plan.name)}" maxlength="80" placeholder="För- och efternamn">
           </label>
+          <div class="warn-box small" id="no-name-warn" ${state.plan.name?.trim() ? "hidden" : ""}><strong>Fyll i ditt namn.</strong> Utan namn syns du inte för andra ${who()}, och ingen kan söka fram dig.</div>
           <label class="field">Startår
             <input id="p-year" type="number" min="2010" max="2040" value="${esc(state.plan.start_year ?? "")}" placeholder="t.ex. 2022">
           </label>
@@ -677,7 +687,11 @@ function yearCard(y) {
 }
 
 function bindPlan() {
-  $("#p-name").oninput = (e) => { state.plan.name = e.target.value; changed(); };
+  $("#p-name").oninput = (e) => {
+    state.plan.name = e.target.value;
+    $("#no-name-warn").hidden = !!state.plan.name.trim();
+    changed();
+  };
   $("#p-year").oninput = (e) => {
     const y = Number(e.target.value);
     state.plan.start_year = Number.isInteger(y) && y >= 2010 && y <= 2040 ? y : null;
@@ -2006,7 +2020,7 @@ function renderMates() {
           <div><div class="course-name">${esc(x.name)}</div><div class="course-meta">${x.code ? `<span>${esc(x.code)}</span>` : ""}<span>${x.hp} hp</span></div></div>
           <div class="people">${x.takers.map(({ m, it }) => personChip(m, it.status)).join("")}</div>
         </div>`).join("")}` : ""}
-      ${!people.length && !others.length && !list.length ? `<p class="muted small" style="margin:0">Ingen annan ${one()} eller kurs matchar "${esc(state.mateQuery.trim())}".</p>` : ""}`;
+      ${!people.length && !others.length && !list.length ? `<p class="muted small" style="margin:0">Ingen annan ${one()} eller kurs matchar "${esc(state.mateQuery.trim())}". Personer som inte har fyllt i sitt namn går inte att söka fram.</p>` : ""}`;
   }
 
   const friendList = state.allMates.filter((m) => isFriend(m) && otherProgram(m));
@@ -2021,8 +2035,9 @@ function renderMates() {
     <div class="stack">
       <div>
         <h1>${Who()}</h1>
-        <p class="muted" style="margin:0">Sidan är öppen för alla ${who()}. Se vilka som läser samma kurser som du, samtidigt, och klicka på en person för att se hela hens plan. ${whoN(state.mates.filter((m) => !otherProgram(m)).length)} har lagt in sina kurser. Studenter från andra program kan du söka fram och lägga till som vänner.</p>
+        <p class="muted" style="margin:0">Sidan är öppen för alla ${who()}. Se vilka som läser samma kurser som du, samtidigt, och klicka på en person för att se hela hens plan. ${whoN(state.mates.filter((m) => !otherProgram(m)).length)} har lagt in sina kurser. Studenter från andra program kan du söka fram och lägga till som vänner. Bara de som har fyllt i sitt namn under Min plan syns här.</p>
       </div>
+      ${me.name?.trim() ? "" : `<div class="warn-box small"><strong>Du har inte fyllt i ditt namn.</strong> Andra kan inte se dig eller söka fram dig förrän du skriver ditt namn under Min plan.</div>`}
       <div class="legend"><span><span class="dot done"></span> Klar</span><span><span class="dot ongoing"></span> Läser nu</span><span><span class="dot planned"></span> Planerar</span></div>
 
       <section class="card" style="padding:0">

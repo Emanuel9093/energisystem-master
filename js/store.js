@@ -142,6 +142,28 @@ export async function signIn(email, password, remember) {
 export const SCHOOL_DOMAIN = "student.uu.se";
 export const isSchoolEmail = (email) => String(email).toLowerCase().endsWith("@" + SCHOOL_DOMAIN);
 
+// Namnet ur skolmailen: anna-karin.svensson.1234@student.uu.se → "Anna-Karin Svensson".
+// Delar med siffror (det sista ledet) tas bort. Ger "" för andra adresser.
+export function nameFromEmail(email) {
+  if (!isSchoolEmail(email)) return "";
+  const cap = (w) => w.split("-").map((x) => x.charAt(0).toUpperCase() + x.slice(1)).join("-");
+  return String(email).toLowerCase().split("@")[0].split(".")
+    .filter((w) => w && !/\d/.test(w)).map(cap).join(" ").slice(0, 80);
+}
+
+// Namnet som angavs i förfrågan om konto, för den som inte använder skolmailen.
+export async function requestedName(user) {
+  const email = String(user?.email || "").toLowerCase();
+  if (DEMO) {
+    const all = lsGet("es-requests", []).filter((r) => r.email === email);
+    return (all.find((r) => r.status === "approved") || all[0])?.name || "";
+  }
+  const { data, error } = await (await client()).rpc("my_request_name");
+  // Funktionen finns inte förrän schema.sql har körts igen; då fyller man i namnet själv.
+  if (error) { console.warn("Kunde inte hämta namnet från förfrågan:", error.message); return ""; }
+  return typeof data === "string" ? data.trim().slice(0, 80) : "";
+}
+
 // Returnerar true om kontot kan användas direkt, false om e-posten först måste bekräftas.
 export async function signUp(email, password, remember) {
   if (DEMO && !isSchoolEmail(email) && !lsGet("es-allowed", []).includes(email)) throw authError("Database error saving new user");
