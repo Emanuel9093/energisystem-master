@@ -106,8 +106,14 @@ export function evaluate(plan, statuses = ["done", "ongoing", "planned"]) {
 
   const prog = P();
   const outside = sum(kept.filter((c) => !c.inPlan));
+  // Bara freeMax hp valfria kurser (utanför studieplanen) får ingå i examen, så de räknas
+  // till 300 hp upp till taket. Resten av planen räknas fullt.
+  const countable = prog.courses.length ? total - outside + Math.min(outside, prog.freeMax) : total;
   const common = {
-    total: { id: "total", label: "Minst 300 hp totalt", value: total, target: 300, unit: "hp" },
+    total: {
+      id: "total", label: "Minst 300 hp totalt", value: countable, target: 300, unit: "hp",
+      detail: countable < total ? `Högst ${prog.freeMax} hp av dina ${outside} hp kurser utanför studieplanen räknas. Du behöver ${300 - countable} hp till ur studieplanen.` : undefined,
+    },
     mandatory: {
       id: "mandatory", label: "Alla obligatoriska kurser", value: missing.length === 0 ? 1 : 0, target: 1,
       detail: missing.length
