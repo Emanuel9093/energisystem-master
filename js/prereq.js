@@ -10,6 +10,13 @@ import { PROGRAM_LIST } from "./programs.js";
 // får räknas in i examen. De ger samma behörighet.
 const twins = (code) => PROGRAM_LIST.flatMap((p) => p.pairs).filter((pair) => pair.includes(code)).flat();
 
+// Kurser som ger samma behörighet som en annan kurs, fast de inte är samma kurs. Nyckeln
+// räknas som kurserna i listan (åt ena hållet). Sannolikhet och statistik (industriell
+// ekonomi) ger behörighet till det som kräver Sannolikhetsteori I, t.ex. Sannolikhetsteori II.
+const COUNTS_AS = {
+  "1MS005": ["1MS034"],
+};
+
 
 // Huvudområden som inte räknas som teknik/naturvetenskap
 const NOT_TN = new Set(["Företagsekonomi", "Idéhistoria", "Juridik", "Rättsvetenskap", "Nationalekonomi", "Statskunskap", "Kulturgeografi"]);
@@ -40,6 +47,7 @@ function facts(it) {
   // Kurskoden som står på kursen (kan ha ändrats i Kurspoolen) och samma kurs med annan kod
   if (c?.code) codes.add(c.code.toUpperCase());
   for (const code of [...codes]) for (const t of twins(code)) codes.add(t);
+  for (const code of [...codes]) for (const t of COUNTS_AS[code] || []) codes.add(t);
   return { hp, areas, adv: level.startsWith("A"), tn: areas.some((a) => !NOT_TN.has(a)) || (!c && !!x.teknik), codes };
 }
 

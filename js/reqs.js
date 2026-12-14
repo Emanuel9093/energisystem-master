@@ -149,7 +149,7 @@ export const REQS = {
   "1MA215": { hp: { total: 120, Matematik: 90 }, c: ["1MA226"] },
   "1MS045": { hp: { total: 120, Matematik: 90 }, c: ["1MS036"] },
   "1MS030": { hp: { total: 120, Matematik: 90 }, c: ["1MA215", "1MS036"] },
-  "1MS014": { hp: { tn: 120 }, c: ["1MS035|MS0073"] },
+  "1MS014": { hp: { tn: 120 }, c: ["1MS035|MS0073|1MS005"] },
   "1TD186": { hp: { tn: 120 }, c: ["1TD342"] },
   "1MA079": { hp: { Matematik: 60 }, c: ["1MA016", "1MA024"] },
 };
