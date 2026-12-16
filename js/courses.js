@@ -40,7 +40,7 @@ export const COURSES = [
   c("KE0079", "Organisk kemi med energitillämpningar", 5, "G1F", false, "obl", 4, "3"),
   c("1EL016", "Strömningsmekanik", 5, "G1F", true, "obl", 4, "3", { oneOf: "stromning" }),
   c("1FA529", "Strömningsmekanik för energirelaterade tillämpningar", 10, "G1F", true, "obl", 4, "3–4", { oneOf: "stromning",
-    note: "Äldre kurs som ersätter Strömningsmekanik (1EL016). Bara en av dem räknas." }),
+    note: "Äldre kurs som har ersatts av Strömningsmekanik (1EL016). Bara en av dem räknas." }),
   c("1MA024", "Linjär algebra II", 5, "G1F", false, "obl", 4, "3"),
   c("1EL004", "Elkretsanalys", 5, "G1F", true, "obl", 4, "4"),
   c("TN0373", "Systemanalys med energitillämpningar", 5, "G1F", true, "obl", 4, "4"),

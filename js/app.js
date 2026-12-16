@@ -2,7 +2,7 @@ import { LEVELS, KNOWN_AREAS } from "./courses.js";
 import { evaluate, STATUSES } from "./rules.js";
 import { pool, buildPool, courseById, coursesIn, inFolder, courseData, offeringText, safeUrl, HP_KEYS, cleanReq } from "./pool.js";
 import { P, setProgram, PROGRAMS, PROGRAM_LIST, planYears, programOf } from "./programs.js";
-import { FIRST_VERSION, LATEST_VERSION } from "./versions.js";
+import { FIRST_VERSION, LATEST_VERSION, OLD_COURSES } from "./versions.js";
 import { PROFILES } from "./program-i.js";
 import * as store from "./store.js";
 import { guideHTML } from "./guide.js";
@@ -49,6 +49,7 @@ const state = {
   scope: "all",
   picker: null,
   pickerQuery: "",
+  pickerTab: "rec", // kursväljarens flik: "rec", ett mapp-id eller "all"
   mateQuery: "",
   poolFolder: "programplanen",
   poolQuery: "",
@@ -646,7 +647,7 @@ function yearCard(y) {
     for (let p = 1; p <= 4; p++) {
       cells += occ.has(`${r}:${p}`)
         ? `<div class="slot taken" style="grid-row:${r + 1};grid-column:${p}"></div>`
-        : `<button class="slot" style="grid-row:${r + 1};grid-column:${p}" data-slot="${r}:${p}" aria-label="Lägg till kurs i period ${p}, rad ${r + 1}">${ICONS.plus}</button>`;
+        : `<button class="slot" style="grid-row:${r + 1};grid-column:${p}" data-slot="${r}:${p}" aria-label="Lägg till kurs i period ${p}, rad ${r + 1}">${ICONS.plus}<span class="slot-text" aria-hidden="true">Tryck här för att lägga till en kurs</span></button>`;
     }
     const lockedByThick = items.some((it) => it.thick) && r < THICK_ROWS;
     cells += `<button class="row-del" style="grid-row:${r + 1};grid-column:5" data-del-row="${r}" ${rows <= 1 || lockedByThick ? "disabled" : ""} title="Ta bort rad" aria-label="Ta bort rad ${r + 1}">${ICONS.trash}</button>`;
@@ -688,7 +689,7 @@ function yearCard(y) {
       <button class="btn small ghost danger" id="clear-year">Töm året</button>` : ""}
       ${y === state.plan.years && y > MIN_YEARS ? `<button class="btn small ghost danger" id="remove-year">Ta bort år ${y}</button>` : ""}
     </div>
-    ${items.length ? "" : `<p class="muted small empty-hint">Klicka på en tom ruta för att välja kurs för den perioden.</p>`}`;
+`;
 }
 
 // Vid byte av år: visa årsflikarna och året högst upp, så att sidan inte hamnar mitt i rutnätet.
@@ -874,19 +875,43 @@ function fillMandatory(y, status, silent = false) {
 function openPicker(ctx) {
   state.picker = ctx;
   state.pickerQuery = "";
+  state.pickerTab = "rec";
   renderPicker();
   if (!dlg.open) dlg.showModal();
   $("#pick-q")?.focus();
 }
 
+// Äldre kurser som har bytts ut mot en ny kurs (gammal kod → ny kod). Kurspar där den ena
+// bara finns i äldre studieplaner, och Strömningsmekanik där båda ligger i samma grupp.
+const REPLACED = (() => {
+  const old = new Set(Object.values(OLD_COURSES).flat().map(([code]) => code));
+  const out = { "1FA529": "1EL016" };
+  for (const [a, b] of PROGRAM_LIST.flatMap((p) => p.pairs)) {
+    if (old.has(b) && !old.has(a)) out[b] = a;
+    else if (old.has(a) && !old.has(b)) out[a] = b;
+  }
+  return out;
+})();
+const replacedBy = (c) => { const id = REPLACED[c.code || c.id] || REPLACED[c.id]; return id ? courseById(id) || { name: id, code: id } : null; };
+// Samma kurs vid UU och SLU (t.ex. examensarbetet): bara en av dem ska läsas.
+const uuSluTwin = (c) => c.oneOf && pool.courses.find((x) => x.id !== c.id && x.oneOf === c.oneOf && x.name.replace(" (SLU)", "") === c.name.replace(" (SLU)", ""));
+
 function courseTags(c) {
+  const rep = replacedBy(c);
+  const twin = !rep && uuSluTwin(c);
   return `
     <span>${esc(c.code || "")}${c.uni === "SLU" ? " · SLU" : ""}</span><span>${c.hp} hp</span>
     <span class="tag ${String(c.level).startsWith("A") ? "adv" : ""}">${esc(c.level)}</span>
     ${c.type === "obl" ? `<span class="tag obl">Obligatorisk</span>` : ""}
     ${c.type === "ts" ? `<span class="tag ts">Teknik och system</span>` : ""}
-    ${c.profile ? `<span class="tag ts" title="Profilering">${esc(c.profile === "both" ? "Båda profileringarna" : PROFILES[c.profile])}</span>` : ""}`;
+    ${c.profile ? `<span class="tag ts" title="Profilering">${esc(c.profile === "both" ? "Båda profileringarna" : PROFILES[c.profile])}</span>` : ""}
+    ${rep ? `<span class="tag replaced">Kursen ges ej. Utbytt av ${esc(rep.name)}${rep.code ? ` (${esc(rep.code)})` : ""}</span>` : ""}
+    ${twin ? `<span class="tag">Finns vid både UU och SLU, läs en av dem</span>` : ""}`;
 }
+
+// "i år 5, period 1–2" eller "på sommaren efter år 3"
+const placeText = (it) => (it.summer ? `på sommaren efter år ${it.year}`
+  : `i år ${it.year}, period ${it.period}${it.span > 1 ? "–" + (it.period + it.span - 1) : ""}`);
 
 // Var kursen hamnar om man klickar på (år, period, rad). Kursen läggs alltid i de
 // perioder den faktiskt ges; klickar man i period 2 på en P1–2-kurs hamnar den i P1–2.
@@ -921,7 +946,7 @@ function pickEntry(c, ctx) {
   const replaces = groupItem(c);
   const slot = slotFor(c, ctx, replaces?.year === ctx.year ? replaces.id : undefined);
   const off = !placed && slot.offErr;
-  const err = placed ? `Redan inlagd (${whenText(placed).toLowerCase()})` : off ? null : slot.err;
+  const err = placed ? `Du planerar att läsa den ${placeText(placed)}.` : off ? null : slot.err;
   const mates = matesFor(c.id).length;
   const probe = !err && !off && !slot.err ? eligibility(state.plan, { id: "probe", code: c.id, year: ctx.year, period: slot.start, span: slot.span, summer: !!ctx.summer, status: "planned" }) : null;
   const eligNote = probe && probe.state !== "ok"
@@ -949,29 +974,48 @@ function renderPicker() {
   const ctx = state.picker;
   const q = state.pickerQuery.trim().toLowerCase();
   const runsHere = (c) => (ctx.summer ? c.summer : c.offerings.some((o) => o.periods.includes(ctx.period)));
+  // Kurser man har klarat eller läser nu (själv eller i en annan variant) visas inte.
+  const finished = (it) => it && it.status !== "planned";
+  const pairOf = (c) => P().pairs.filter((pr) => pr.includes(c.id)).flat().filter((id) => id !== c.id);
+  const courses = pool.courses.filter((c) => !finished(placedWhere(c.id)) && !finished(groupItem(c)) && !pairOf(c).some((id) => finished(placedWhere(id))));
+  const folderTabs = ctx.summer ? [] : pool.folders.filter((f) => courses.some((c) => inFolder(c, f.id) && (runsHere(c) || c.anyPeriod)));
+  if (state.pickerTab !== "rec" && state.pickerTab !== "all" && !folderTabs.some((f) => f.id === state.pickerTab)) state.pickerTab = "rec";
+  const tab = state.pickerTab;
   let sections;
 
   if (q) {
-    const hits = pool.courses.filter((c) => c.name.toLowerCase().includes(q) || (c.code || "").toLowerCase().includes(q));
+    const hits = courses.filter((c) => c.name.toLowerCase().includes(q) || (c.code || "").toLowerCase().includes(q));
     const ok = hits.filter((c) => runsHere(c) || (!ctx.summer && c.anyPeriod));
     sections = [["Sökresultat", ok], [ctx.summer ? "Ges inte på sommaren" : `Ges inte i period ${ctx.period}`, hits.filter((c) => !ok.includes(c))]];
   } else if (ctx.summer) {
-    const here = pool.courses.filter(runsHere);
+    const here = courses.filter(runsHere);
     sections = [["Sommarkurser", here]];
-  } else {
+  } else if (tab === "rec") {
+    const here = courses.filter(runsHere);
+    sections = [[`Rekommenderat år ${ctx.year}, ges i period ${ctx.period}`, here.filter((c) => c.year === ctx.year)]];
+  } else if (tab === "all") {
     const shown = new Set();
     const take = (list) => list.filter((c) => !shown.has(c.id) && shown.add(c.id));
-    const here = pool.courses.filter(runsHere);
+    const here = courses.filter(runsHere);
     sections = [[`Rekommenderat år ${ctx.year}, ges i period ${ctx.period}`, take(here.filter((c) => c.year === ctx.year))]];
-    for (const f of pool.folders) sections.push([`${f.name} – ges i period ${ctx.period}`, take(here.filter((c) => inFolder(c, f.id)))]);
+    for (const f of pool.folders) sections.push([`${f.name}, ges i period ${ctx.period}`, take(here.filter((c) => inFolder(c, f.id)))]);
     sections.push([`Övriga kurser i period ${ctx.period}`, take(here)]);
-    sections.push(["Valfri period", take(pool.courses.filter((c) => c.anyPeriod))]);
+    sections.push(["Valfri period", take(courses.filter((c) => c.anyPeriod))]);
+  } else {
+    const f = pool.folders.find((x) => x.id === tab);
+    const inF = courses.filter((c) => inFolder(c, f.id));
+    sections = [[`${f.name}, ges i period ${ctx.period}`, inF.filter(runsHere)], ["Valfri period", inF.filter((c) => !runsHere(c) && c.anyPeriod)]];
   }
+  const tabsHtml = q || ctx.summer ? "" : `
+    <div class="pick-tabs" role="tablist" aria-label="Visa kurser från">
+      ${[["rec", `Rekommenderat år ${ctx.year}`], ...folderTabs.map((f) => [f.id, f.name]), ["all", "Alla kurser"]]
+        .map(([id, label]) => `<button type="button" role="tab" data-pick-tab="${esc(id)}" class="${tab === id ? "active" : ""}" aria-selected="${tab === id}">${esc(label)}</button>`).join("")}
+    </div>`;
 
   const body = sections
     .filter(([, list]) => list.length)
     .map(([title, list]) => `<h3 class="pick-h">${esc(title)}</h3>${list.map((c) => pickEntry(c, ctx)).join("")}`)
-    .join("") || `<p class="muted">Inga kurser matchar.</p>`;
+    .join("") || `<p class="muted">${q ? "Inga kurser matchar." : "Inga kurser här ges i den här perioden. Byt flik eller sök."}</p>`;
 
   dlg.innerHTML = `
     <div class="dlg-head">
@@ -985,7 +1029,8 @@ function renderPicker() {
       </div>
     </div>
     <input type="search" id="pick-q" placeholder="Sök bland alla kurser i kurspoolen" value="${esc(state.pickerQuery)}">
-    ${state.pickerQuery ? "" : `<p class="muted small" style="margin:6px 0 0">Här visas kurser som ges ${ctx.summer ? "på sommaren" : `i period ${ctx.period}`}. Sök efter en kurs för att lägga till den ändå, till exempel om du tentar den i en annan period.</p>`}
+    ${tabsHtml}
+    ${state.pickerQuery ? "" : `<p class="muted small" style="margin:6px 0 0">Här visas kurser som ges ${ctx.summer ? "på sommaren" : `i period ${ctx.period}`}. Kurser du har klarat eller läser nu visas inte. Sök för att hitta en kurs som ges en annan period.</p>`}
     <div class="pick-list">${body}</div>
     <details class="custom-box" id="custom-box">
       <summary>Lägg till en privat kurs (syns bara i din plan)</summary>
@@ -1149,6 +1194,8 @@ dlg.addEventListener("click", (ev) => {
     box.querySelector('[name="name"]').focus({ preventScroll: true });
     return;
   }
+  const ptab = ev.target.closest("[data-pick-tab]");
+  if (ptab && state.picker) { state.pickerTab = ptab.dataset.pickTab; renderPicker(); dlg.querySelector(".pick-list")?.scrollTo(0, 0); return; }
   const forced = ev.target.closest("[data-force]");
   const pick = forced || ev.target.closest("[data-pick]");
   if (pick && !pick.disabled && state.picker) {
