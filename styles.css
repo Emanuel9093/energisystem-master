@@ -739,3 +739,10 @@ button.person:hover { background: var(--accent-soft); outline: 1px solid var(--e
 .pick-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; margin: 10px 0 2px; padding-bottom: 2px; }
 .pick-tabs button { flex: none; white-space: nowrap; border: 1px solid var(--border); background: var(--surface); color: inherit; border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; }
 .pick-tabs button.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+/* Förslag på kursändringar */
+.sug-diff { grid-column: 1 / -1; width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 6px; }
+.sug-diff th { text-align: left; font-weight: 700; padding: 3px 8px 3px 0; white-space: nowrap; vertical-align: top; }
+.sug-diff td { padding: 3px 6px; vertical-align: top; }
+.sug-diff .was { color: var(--muted); text-decoration: line-through; }
+.sug-diff .now { font-weight: 600; }

@@ -1,6 +1,6 @@
 import { LEVELS, KNOWN_AREAS } from "./courses.js";
 import { evaluate, STATUSES } from "./rules.js";
-import { pool, buildPool, courseById, coursesIn, inFolder, courseData, offeringText, safeUrl, HP_KEYS, cleanReq } from "./pool.js";
+import { pool, buildPool, courseById, coursesIn, inFolder, courseData, offeringText, offeringLabel, safeUrl, HP_KEYS, cleanReq, EDITABLE } from "./pool.js";
 import { P, setProgram, PROGRAMS, PROGRAM_LIST, planYears, programOf } from "./programs.js";
 import { FIRST_VERSION, LATEST_VERSION, OLD_COURSES } from "./versions.js";
 import { PROFILES } from "./program-i.js";
@@ -533,6 +533,7 @@ $("#tabs").addEventListener("click", (ev) => {
   sessionSet("es-view", state.view);
   render();
   scrollTo(0, 0);
+  if (state.view === "admin" && state.admin) refreshRequests();
 });
 
 // ---------- Guide ----------
@@ -1636,7 +1637,7 @@ function poolCourseCard(c) {
           ${mine ? `<button class="btn small" data-goto-item="${esc(mine.id)}">Visa i min plan (${esc(placeText(mine).replace(/^i /, ""))})</button>`
             : `<button class="btn small primary" data-add-to-plan="${esc(c.id)}">${ICONS.plus} Lägg till i min plan</button>`}
           <button class="btn small" data-course-folders="${esc(c.id)}">${ICONS.folder} Lägg i mapp</button>
-          <button class="btn small" data-edit-course="${esc(c.id)}">Ändra</button>
+          <button class="btn small" data-edit-course="${esc(c.id)}">${state.admin ? "Ändra" : "Föreslå ändring"}</button>
           ${pool.overridden.has(c.id) ? `<button class="btn small ghost" data-reset-course="${esc(c.id)}">Återställ till studieplanen</button>` : ""}
           ${!pool.seedIds.has(c.id) ? `<button class="btn small ghost danger" data-delete-course="${esc(c.id)}">Ta bort kursen</button>` : ""}
         </div>
@@ -1892,13 +1893,15 @@ const PERIOD_OPTS = { HT: [["", "Ges inte"], ["1", "Period 1"], ["2", "Period 2"
 
 function openCourseEditor(c) {
   const isNew = !c;
+  // Studenter föreslår ändringar av befintliga kurser, administratörer ändrar direkt.
+  const suggest = !isNew && !state.admin;
   const cur = c || { name: "", code: "", hp: 5, level: "A1N", areas: ["Teknik"], prereq: "", url: "", note: "", offerings: [], anyPeriod: false, summer: false, year: null, folders: state.poolFolder !== "all" && !pool.folders.find((f) => f.id === state.poolFolder)?.virtual ? [state.poolFolder] : [] };
   const semVal = (sem) => cur.offerings.find((o) => o.sem === sem)?.periods.join(",") || "";
   const extraAreas = cur.areas.filter((a) => !KNOWN_AREAS.includes(a));
   openDialog(`
     <form id="course-form">
       <div class="dlg-head">
-        <div><h2>${isNew ? "Ny kurs i kurspoolen" : "Ändra kurs"}</h2>${!isNew && c.inStudyPlan ? `<p class="muted small">Ändringen syns för alla. Du kan alltid återställa till studieplanen.</p>` : `<p class="muted small">Kursen blir synlig för alla i kurspoolen.</p>`}</div>
+        <div><h2>${isNew ? "Ny kurs i kurspoolen" : suggest ? "Föreslå ändring" : "Ändra kurs"}</h2>${suggest ? `<p class="muted small">Ändra det som är fel. Förslaget skickas till en administratör, som godkänner det innan det syns för alla.</p>` : !isNew && c.inStudyPlan ? `<p class="muted small">Ändringen syns för alla. Du kan alltid återställa till studieplanen.</p>` : `<p class="muted small">Kursen blir synlig för alla i kurspoolen.</p>`}</div>
         <button type="button" class="icon-btn" data-close aria-label="Stäng">✕</button>
       </div>
       <div class="form-grid">
@@ -1940,9 +1943,10 @@ function openCourseEditor(c) {
           <legend>Mappar</legend>
           <div class="checks">${pool.folders.filter((f) => !f.virtual).map((f) => `<label class="check"><input type="checkbox" name="folders" value="${esc(f.id)}" ${cur.folders.includes(f.id) ? "checked" : ""}> ${esc(f.name)}</label>`).join("")}</div>
         </fieldset>
+        ${suggest ? `<label class="field wide">Kommentar till administratören (valfritt)<textarea name="suggestComment" rows="2" maxlength="500" placeholder="Till exempel var du hittade uppgiften"></textarea></label>` : ""}
         <p class="pick-err wide" id="course-err"></p>
       </div>
-      <div class="dlg-foot"><button type="button" class="btn" data-close>Avbryt</button><button class="btn primary" type="submit">Spara</button></div>
+      <div class="dlg-foot"><button type="button" class="btn" data-close>Avbryt</button><button class="btn primary" type="submit">${suggest ? "Skicka förslag" : "Spara"}</button></div>
     </form>`);
 
   bindReqCourses($("#req-courses"), $('#course-form [name="reqc"]'), cur.id);
@@ -1973,10 +1977,28 @@ function openCourseEditor(c) {
       $("#course-err").textContent = "Välj minst en termin, valfri period eller sommar.";
       return;
     }
+    if (suggest) {
+      const data = Object.fromEntries(EDITABLE.map((k) => [k, next[k]]));
+      if (!EDITABLE.some((k) => canonValue(next[k]) !== canonValue(c[k]))) { $("#course-err").textContent = "Du har inte ändrat något."; return; }
+      try {
+        await store.suggestCourseChange(c.id, data, fd.get("suggestComment") || "", state.plan.name);
+      } catch (e) {
+        $("#course-err").textContent = "Kunde inte skicka förslaget: " + (e.message || e);
+        return;
+      }
+      dlgDirty = null;
+      dlg.close();
+      alert("Tack! Förslaget är skickat till en administratör.");
+      if (state.admin) refreshRequests();
+      return;
+    }
     dlg.close();
     await saveCourse(next);
   };
 }
+
+// Jämförbart värde för en kursuppgift (listor sorteras inte, ordningen spelar ingen roll här)
+const canonValue = (v) => JSON.stringify(v ?? null);
 
 // ---------- Mina betyg ----------
 
@@ -2350,7 +2372,8 @@ async function refreshRequests() {
   } catch (e) {
     state.requests = { error: e.message, requests: [], allowed: [] };
   }
-  const open = state.requests.requests.filter((r) => r.status === "new").length;
+  const open = state.requests.requests.filter((r) => r.status === "new").length
+    + (state.requests.suggestions || []).filter((x) => x.status === "new").length;
   $("#tab-admin").innerHTML = `Förfrågningar${open ? `<span class="badge">${open}</span>` : ""}`;
   if (state.view === "admin") renderAdmin();
 }
@@ -2367,9 +2390,46 @@ Hälsningar`;
   return `mailto:${encodeURIComponent(r.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
+// Ett förslag på kursändring: vad som ändras jämfört med kursen som den är nu.
+const FIELD_LABEL = {
+  name: "Namn", code: "Kurskod", hp: "hp", level: "Nivå", areas: "Huvudområden", prereq: "Behörighet", url: "Länk", note: "Anteckning",
+  offerings: "Perioder", anyPeriod: "Valfri period", summer: "Sommar", year: "Rekommenderat år", folders: "Mappar", req: "Behörighetskrav",
+};
+function fieldText(k, v) {
+  if (v == null || v === "" || (Array.isArray(v) && !v.length)) return "–";
+  if (k === "offerings") return v.map(offeringLabel).join(", ");
+  if (k === "folders") return v.map((id) => pool.folders.find((f) => f.id === id)?.name || id).join(", ");
+  if (k === "anyPeriod" || k === "summer") return v ? "Ja" : "Nej";
+  if (k === "req") return [...Object.entries(v.hp || {}).map(([a, n]) => `${n} hp ${HP_FIELD[a]?.replace(/^hp /, "") || a}`), ...(v.c || []).map((g) => g.split("|").map((id) => courseById(id.replace("~", ""))?.name || id).join(" eller "))].join("; ") || "–";
+  if (Array.isArray(v)) return v.join(", ");
+  return String(v);
+}
+function suggestionItem(x) {
+  const c = courseById(x.course_id);
+  const changes = Object.keys(FIELD_LABEL).filter((k) => k in x.data && canonValue(x.data[k]) !== canonValue(c?.[k]));
+  return `
+    <div class="req-item">
+      <div>
+        <div class="course-name">${esc(c?.name || x.course_id)}</div>
+        <div class="course-meta"><span>Från ${esc(x.created_by_name || "okänd")}</span><span>${esc(new Date(x.created_at).toLocaleDateString("sv-SE"))}</span></div>
+      </div>
+      <div class="toolbar">
+        <button class="btn small ghost danger" data-sug-reject="${esc(x.id)}">Avslå</button>
+        <button class="btn small primary" data-sug-approve="${esc(x.id)}" ${c ? "" : "disabled"}>Godkänn</button>
+      </div>
+      ${x.comment ? `<p class="req-msg">${esc(x.comment)}</p>` : ""}
+      <table class="sug-diff">
+        <tbody>${changes.length ? changes.map((k) => `<tr><th>${FIELD_LABEL[k]}</th><td class="was">${esc(fieldText(k, c?.[k]))}</td><td>→</td><td class="now">${esc(fieldText(k, x.data[k]))}</td></tr>`).join("")
+          : `<tr><td class="muted">Inga skillnader mot kursen som den är nu.</td></tr>`}</tbody>
+      </table>
+    </div>`;
+}
+
 function renderAdmin(notice = null) {
   if (!state.requests) { app.innerHTML = `<p class="muted">Laddar förfrågningar…</p>`; refreshRequests(); return; }
   const { requests, allowed, error } = state.requests;
+  const suggestions = state.requests.suggestions || [];
+  const openSug = suggestions.filter((x) => x.status === "new");
   const open = requests.filter((r) => r.status === "new");
   const done = requests.filter((r) => r.status !== "new");
   const progName = (id) => PROGRAMS[id]?.name || (id === "annat" ? "Annat program" : id || "");
@@ -2402,6 +2462,11 @@ function renderAdmin(notice = null) {
           <button class="btn small primary" data-approve="${esc(r.id)}">Godkänn</button>`)).join("")
           : `<p class="muted empty-pad">Inga nya förfrågningar.</p>`}
       </section>
+      <section class="card" style="padding:0">
+        <h2 class="card-title">Förslag på kursändringar (${openSug.length})</h2>
+        ${state.requests.suggestionsMissing ? `<p class="warn-box small" style="margin:0 16px 16px">Förslagen kan inte läsas. Kör den nya delen av supabase/schema.sql.</p>` : ""}
+        ${openSug.length ? openSug.map(suggestionItem).join("") : `<p class="muted empty-pad">Inga nya förslag.</p>`}
+      </section>
       <section class="card">
         <h2 style="margin-top:0">Godkända adresser</h2>
         <p class="muted small">De här adresserna kan skapa konto fast de inte är skolmail. Fick du en förfrågan på annat sätt, till exempel i ett meddelande, kan du lägga till adressen här.</p>
@@ -2420,6 +2485,23 @@ function renderAdmin(notice = null) {
 
   const find = (id) => requests.find((r) => String(r.id) === id);
   app.onclick = async (ev) => {
+    const sa = ev.target.closest("[data-sug-approve]");
+    const sr = ev.target.closest("[data-sug-reject]");
+    if (sa || sr) {
+      const x = suggestions.find((y) => String(y.id) === (sa || sr).dataset[sa ? "sugApprove" : "sugReject"]);
+      const c = courseById(x.course_id);
+      if (sr && !confirm(`Avslå förslaget om ${c?.name || x.course_id}?`)) return;
+      (sa || sr).disabled = true;
+      try {
+        if (sa) {
+          if (!c) throw new Error("Kursen finns inte längre i kurspoolen.");
+          await saveCourse({ ...c, ...x.data });
+        }
+        await store.resolveSuggestion(x.id, sa ? "approved" : "rejected");
+        await refreshRequests();
+      } catch (e) { alert("Kunde inte spara: " + (e.message || e)); (sa || sr).disabled = false; }
+      return;
+    }
     const ap = ev.target.closest("[data-approve]");
     if (ap) {
       const r = find(ap.dataset.approve);

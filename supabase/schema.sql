@@ -355,6 +355,80 @@ grant execute on function public.course_ratings_all() to authenticated;
 revoke all on public.course_ratings from anon;
 grant select, insert, update, delete on public.course_ratings to authenticated;
 
+-- ---------- Förslag på ändringar av kurser ----------
+-- Studenter ändrar inte kurser direkt. De skickar ett förslag (alla kursuppgifter som
+-- de ska bli) som en administratör godkänner eller avslår under Förfrågningar.
+create table if not exists public.course_suggestions (
+  id         uuid primary key default gen_random_uuid(),
+  course_id  text not null check (char_length(course_id) between 1 and 40),
+  data       jsonb not null check (pg_column_size(data) < 8000),
+  comment    text not null default '' check (char_length(comment) <= 500),
+  status     text not null default 'new' check (status in ('new', 'approved', 'rejected')),
+  created_by uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  created_by_name text not null default '',
+  created_at timestamptz not null default now()
+);
+alter table public.course_suggestions enable row level security;
+
+-- Namnet sätts av databasen (namnet i planen, annars e-post)
+create or replace function public.suggestion_set_author()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  new.created_by := auth.uid();
+  new.created_by_name := coalesce(nullif((select name from public.plans where user_id = auth.uid()), ''), auth.jwt() ->> 'email', '');
+  new.status := 'new';
+  new.created_at := now();
+  return new;
+end;
+$$;
+drop trigger if exists course_suggestions_author on public.course_suggestions;
+create trigger course_suggestions_author before insert on public.course_suggestions
+  for each row execute function public.suggestion_set_author();
+
+drop policy if exists "Skicka förslag" on public.course_suggestions;
+create policy "Skicka förslag" on public.course_suggestions
+  for insert to authenticated
+  with check (auth.uid() is not null);
+drop policy if exists "Läs egna förslag, administratörer alla" on public.course_suggestions;
+create policy "Läs egna förslag, administratörer alla" on public.course_suggestions
+  for select to authenticated
+  using (created_by = auth.uid() or public.is_admin());
+drop policy if exists "Administratörer svarar på förslag" on public.course_suggestions;
+create policy "Administratörer svarar på förslag" on public.course_suggestions
+  for update to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
+drop policy if exists "Administratörer tar bort förslag" on public.course_suggestions;
+create policy "Administratörer tar bort förslag" on public.course_suggestions
+  for delete to authenticated
+  using (public.is_admin());
+
+revoke all on public.course_suggestions from anon;
+grant select, insert, update, delete on public.course_suggestions to authenticated;
+
+-- En kurs som finns i kurspoolen får bara ändras av administratörer. Andra får bara
+-- byta vilka mappar kursen ligger i (Lägg i mapp).
+create or replace function public.pool_course_guard()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.is_admin() and (new.data - 'folders') is distinct from (old.data - 'folders') then
+    raise exception 'Bara administratörer kan ändra en kurs. Skicka ett förslag i stället.';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists pool_courses_guard on public.pool_courses;
+create trigger pool_courses_guard before update on public.pool_courses
+  for each row execute function public.pool_course_guard();
+
 grant select on public.admins to authenticated;
 grant select, insert, update, delete on public.allowed_emails to authenticated;
 grant insert on public.access_requests to anon, authenticated;

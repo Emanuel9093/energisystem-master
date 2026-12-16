@@ -324,15 +324,37 @@ export async function isAdmin(user) {
 }
 
 export async function loadRequests() {
-  if (DEMO) return { requests: lsGet("es-requests", []), allowed: lsGet("es-allowed", []).map((email) => ({ email })) };
+  if (DEMO) return { requests: lsGet("es-requests", []), allowed: lsGet("es-allowed", []).map((email) => ({ email })), suggestions: lsGet("es-suggestions", []) };
   const sb = await client();
-  const [r, a] = await Promise.all([
+  const [r, a, sg] = await Promise.all([
     sb.from("access_requests").select("*").order("created_at", { ascending: false }).limit(200),
     sb.from("allowed_emails").select("*").order("added_at", { ascending: false }).limit(500),
+    sb.from("course_suggestions").select("*").order("created_at", { ascending: false }).limit(200),
   ]);
   if (r.error) throw r.error;
   if (a.error) throw a.error;
-  return { requests: r.data, allowed: a.data };
+  // Tabellen för förslag finns inte förrän schema.sql har körts igen
+  if (sg.error) console.warn("Kunde inte läsa förslag:", sg.error.message);
+  return { requests: r.data, allowed: a.data, suggestions: sg.error ? [] : sg.data, suggestionsMissing: !!sg.error };
+}
+
+// ---------- Förslag på ändringar av kurser (godkänns av administratörer) ----------
+
+export async function suggestCourseChange(courseId, data, comment, byName = "") {
+  const row = { course_id: String(courseId), data, comment: txt(comment, 500).trim() };
+  if (DEMO) {
+    const all = lsGet("es-suggestions", []);
+    all.unshift({ ...row, id: "s" + Date.now(), status: "new", created_by_name: byName || "Du", created_at: new Date().toISOString() });
+    return lsSet("es-suggestions", all);
+  }
+  const { error } = await (await client()).from("course_suggestions").insert(row);
+  if (error) throw error;
+}
+
+export async function resolveSuggestion(id, status) {
+  if (DEMO) return lsSet("es-suggestions", lsGet("es-suggestions", []).map((x) => (x.id === id ? { ...x, status } : x)));
+  const { error } = await (await client()).from("course_suggestions").update({ status }).eq("id", id);
+  if (error) throw error;
 }
 
 // Godkänner en adress (så att den kan skapa konto) och markerar förfrågan som klar.
