@@ -962,7 +962,6 @@ function pickEntry(c, ctx) {
   const slot = slotFor(c, ctx, replaces?.year === ctx.year ? replaces.id : undefined);
   const off = !placed && slot.offErr;
   const err = placed ? `Du planerar att läsa den ${placeText(placed)}.` : off ? null : slot.err;
-  const mates = matesFor(c.id).length;
   const probe = !err && !off && !slot.err ? eligibility(state.plan, { id: "probe", code: c.id, year: ctx.year, period: slot.start, span: slot.span, summer: !!ctx.summer, status: "planned" }) : null;
   const eligNote = probe && probe.state !== "ok"
     ? `<span class="pick-elig ${probe.state}">${lamp(probe, true)}${ELIG_TEXT[probe.state]}: ${esc(probe.items.filter((i) => i.state !== "ok").map((i) => i.text).join(", "))}</span>` : "";
@@ -976,7 +975,6 @@ function pickEntry(c, ctx) {
           <span>Ges ${esc(offeringText(c).join(", "))}</span>
           ${c.year ? `<span>Rek. år ${esc(c.year)}</span>` : ""}
           ${!ctx.summer && !slot.err && slot.size?.thick ? `<span class="tag">Tar alla tre rader</span>` : !ctx.summer && !slot.err && slot.size?.h > 1 ? `<span class="tag">Tar ${slot.size.h} rader</span>` : ""}
-          ${mates ? `<span class="tag mates">${whoN(mates)}</span>` : ""}
         </span>
         ${err ? `<span class="pick-err">${esc(err)}</span>`
           : off ? `<span class="pick-warn">${esc(slot.err)} Klicka för att lägga till ändå.</span>`
@@ -1616,7 +1614,6 @@ function renderPool() {
 }
 
 function poolCourseCard(c) {
-  const mates = matesFor(c.id).length;
   const mine = placedWhere(c.id);
   const folders = pool.folders.filter((f) => inFolder(c, f.id));
   return `
@@ -1633,7 +1630,6 @@ function poolCourseCard(c) {
           ${offeringText(c).map((t) => `<span class="sem">${esc(t)}</span>`).join("")}
           ${ratingTag(c.id)}
           ${mine ? `<span class="tag ts">I din plan</span>` : ""}
-          ${mates ? `<span class="tag mates">${whoN(mates)}</span>` : ""}
         </div>
       </summary>
       <div class="pc-body">
@@ -2224,9 +2220,9 @@ function personChip(m, status, me = false) {
   if (me) {
     return `<span class="person me" title="${esc(STATUSES[st])}"><span class="avatar">${esc(initials(state.plan.name || "Du"))}</span>Du<span class="dot ${st}"></span></span>`;
   }
-  const prog = otherProgram(m) ? ` <span class="prog-tag">${esc(programOf(m.program).short || progLabel(m))}</span>` : "";
+  // Studenter från andra program får en gul cirkel i stället för en programetikett
   return `<button class="person" data-person="${esc(m.user_id)}" title="${esc(m.name)}${otherProgram(m) ? ` (${esc(progLabel(m))})` : ""} · ${esc(STATUSES[st])} – visa hela planen">
-    <span class="avatar">${esc(initials(m.name))}</span>${esc(m.name)}${prog}<span class="dot ${st}"></span></button>`;
+    <span class="avatar ${otherProgram(m) ? "other" : ""}">${esc(initials(m.name))}</span>${esc(m.name)}<span class="dot ${st}"></span></button>`;
 }
 
 function renderMates() {
@@ -2370,7 +2366,7 @@ function openPerson(id) {
   openDialog(`
     <div class="dlg-head">
       <div>
-        <h2><span class="avatar big">${esc(initials(m.name))}</span> ${esc(m.name)}</h2>
+        <h2><span class="avatar big ${otherProgram(m) ? "other" : ""}">${esc(initials(m.name))}</span> ${esc(m.name)}</h2>
         <p class="muted small">${otherProgram(m) ? `${esc(progLabel(m))} · ` : ""}${m.start_year ? `Började ${m.start_year} · ` : ""}${total} hp i planen${m.hide_done ? " · visar bara kurserna som pågår" : ""}</p>
       </div>
       <button class="icon-btn" data-close aria-label="Stäng">✕</button>
