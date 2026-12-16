@@ -565,7 +565,7 @@ function renderPlan() {
   app.innerHTML = `
     ${guideSeen() ? "" : `
       <div class="welcome card">
-        <div><strong>Ny här?</strong> Läs guiden om vad som krävs för examen och hur sidan fungerar. Det tar fem minuter.</div>
+        <div><strong>Ny här?</strong> Läs <em>Börja här</em> i guiden. Det är fyra steg och tar en minut.</div>
         <div class="toolbar"><button class="btn small primary" id="open-guide">Läs guiden</button><button class="btn small ghost" id="hide-welcome">Dölj</button></div>
       </div>`}
     <div class="plan-layout">
