@@ -1,5 +1,7 @@
 # Masterplanering – energisystem och industriell ekonomi
 
+> **In English:** a web app where engineering students at Uppsala University plan their courses year by year, check live whether the plan meets the degree requirements and course prerequisites, and see which classmates take the same courses. Plain HTML/JavaScript with Supabase for login and shared data. [Open the app](https://emanuel9093.github.io/energisystem-master/).
+
 En webbsida för studenter på Civilingenjörsprogrammet i energisystem (TES2Y, UU/SLU) och
 Civilingenjörsprogrammet i industriell ekonomi (TIE2Y, UU). Den som skapar ett konto väljer program
 (eller *Fyll i själv*). Programmet styr examenskraven, vilka kurser som är obligatoriska och rekommenderas,
