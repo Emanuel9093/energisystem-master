@@ -56,7 +56,7 @@ const state = {
   poolArea: "",
   poolLevel: "",
   poolSem: "",
-  listLevel: "", // filter i listan "Alla mina kurser"
+  listLevel: "", // filter under Mina kurser
   listArea: "",
   poolSort: sessionGet("es-pool-sort") || "plan",
   // På mobil visas ett halvår i taget. Från början det halvår som pågår nu (jan–jun är VT).
@@ -1508,49 +1508,6 @@ function areaPanel() {
     </details>`;
 }
 
-// Alla kurser i planen samlade, med filter på nivå och huvudområde.
-function courseListPanel() {
-  const seen = new Set();
-  const rows = [];
-  for (const it of state.plan.items) {
-    const key = it.code || it.id;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const c = itemCourse(it);
-    const x = c || it.custom || it.snap || {};
-    rows.push({ it, level: String(x.level || "–"), areas: c ? c.areas : x.teknik ? ["Teknik"] : [] });
-  }
-  rows.sort((a, b) => a.it.year - b.it.year || (a.it.summer ? 5 : a.it.period) - (b.it.summer ? 5 : b.it.period) || itemName(a.it).localeCompare(itemName(b.it), "sv"));
-  const lvRank = (l) => (LEVELS.includes(l) ? LEVELS.indexOf(l) : 99);
-  const levels = [...new Set(rows.map((r) => r.level))].sort((a, b) => lvRank(a) - lvRank(b) || a.localeCompare(b));
-  const areas = [...new Set(rows.flatMap((r) => r.areas))].sort((a, b) => a.localeCompare(b, "sv"));
-  if (state.listLevel && !levels.includes(state.listLevel)) state.listLevel = "";
-  if (state.listArea && !areas.includes(state.listArea)) state.listArea = "";
-  const shown = rows.filter((r) => (!state.listLevel || r.level === state.listLevel) && (!state.listArea || r.areas.includes(state.listArea)));
-  const sum = (st) => shown.filter((r) => !st || r.it.status === st).reduce((s, r) => s + itemHp(r.it), 0);
-  let open = false;
-  try { open = sessionStorage.getItem("es-list-open") === "1"; } catch { /* ignorera */ }
-  return `
-    <details class="area-panel course-list" id="list-panel" ${open ? "open" : ""}>
-      <summary>Alla mina kurser (${rows.length})</summary>
-      <div class="list-filters">
-        <select id="list-level" aria-label="Nivå"><option value="">Alla nivåer</option>${levels.map((l) => `<option ${l === state.listLevel ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
-        <select id="list-area" aria-label="Huvudområde"><option value="">Alla huvudområden</option>${areas.map((a) => `<option ${a === state.listArea ? "selected" : ""}>${esc(a)}</option>`).join("")}</select>
-      </div>
-      ${shown.length ? `<table>
-        <thead><tr><th>Kurs</th><th>Nivå</th><th>hp</th></tr></thead>
-        <tbody>${shown.map((r) => `
-          <tr class="${r.it.status}" data-list-item="${esc(r.it.id)}" title="${esc(STATUSES[r.it.status] || "")}">
-            <td><span class="list-dot"></span><span class="list-name">${esc(itemName(r.it))}</span><span class="muted small list-when">${esc(whenText(r.it))}${r.areas.length ? " · " + esc(r.areas.join(", ")) : ""}</span></td>
-            <td>${esc(r.level)}</td><td>${itemHp(r.it)}</td>
-          </tr>`).join("")}</tbody>
-        <tfoot><tr><td>Summa${state.listLevel || state.listArea ? " (filtrerat)" : ""}</td><td></td><td>${sum()}</td></tr></tfoot>
-      </table>
-      <p class="muted small">${sum("done")} hp klara · ${sum("ongoing")} hp läser nu · ${sum("planned")} hp planerade. Klicka på en kurs för att öppna den.</p>`
-      : `<p class="muted small">Inga kurser matchar filtret.</p>`}
-    </details>`;
-}
-
 function renderReqs() {
   const all = evaluate(state.plan, ["done", "ongoing", "planned"]);
   const done = evaluate(state.plan, ["done"]);
@@ -1590,15 +1547,9 @@ function renderReqs() {
     <div class="legend"><span><i style="background:var(--ok)"></i>Klart</span><span><i style="background:var(--accent);opacity:.35"></i>Läser/planerat</span></div>
     ${shown.warnings.length ? `<div class="warnings">${shown.warnings.map((w) => `<div>${esc(w)}</div>`).join("")}</div>` : ""}
     ${areaPanel()}
-    ${courseListPanel()}
     <p class="save-state" id="save-state">${esc(state.saveState)}</p>`;
 
   $("#area-panel").addEventListener("toggle", (e) => { try { sessionStorage.setItem("es-areas-open", e.target.open ? "1" : ""); } catch { /* ignorera */ } });
-  $("#list-panel").addEventListener("toggle", (e) => { try { sessionStorage.setItem("es-list-open", e.target.open ? "1" : ""); } catch { /* ignorera */ } });
-  const keepOpen = () => { try { sessionStorage.setItem("es-list-open", "1"); } catch { /* ignorera */ } };
-  $("#list-level").onchange = (e) => { state.listLevel = e.target.value; keepOpen(); renderReqs(); };
-  $("#list-area").onchange = (e) => { state.listArea = e.target.value; keepOpen(); renderReqs(); };
-  $("#list-panel").querySelectorAll("[data-list-item]").forEach((tr) => (tr.onclick = (ev) => { ev.stopPropagation(); gotoItem(tr.dataset.listItem); }));
   $("#reqs").querySelectorAll("[data-scope]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); state.scope = b.dataset.scope; renderReqs(); }));
 }
 
@@ -2061,7 +2012,7 @@ function openCourseEditor(c) {
 // Jämförbart värde för en kursuppgift (listor sorteras inte, ordningen spelar ingen roll här)
 const canonValue = (v) => JSON.stringify(v ?? null);
 
-// ---------- Mina betyg ----------
+// ---------- Mina kurser (och betyg) ----------
 
 const gradeKey = (it) => it.code || it.id;
 const NUM_GRADES = ["3", "4", "5"];
@@ -2159,75 +2110,125 @@ function bindGpaChart(series) {
   box.addEventListener("mouseleave", () => { tip.hidden = true; box.querySelectorAll(".gpa-pt").forEach((x) => x.classList.remove("on")); });
 }
 
+const SHOW_GRADES_KEY = "es-show-grades";
+const showGrades = () => { try { return localStorage.getItem(SHOW_GRADES_KEY) === "1"; } catch { return false; } };
+
+// Nivåfiltret: "" = alla, "G" = grundnivå, "A" = avancerad nivå, annars en exakt nivå (G2F, A1N …).
+const levelMatch = (level, f) => !f || (f.length === 1 ? level.startsWith(f) : level === f);
+
 function renderGrades() {
   const order = (it) => it.year * 10 + (it.summer ? 5 : it.period);
-  const done = state.plan.items.filter((it) => it.status === "done").sort((a, b) => order(a) - order(b) || a.row - b.row);
   const seen = new Set();
-  const rows = done.filter((it) => !seen.has(gradeKey(it)) && seen.add(gradeKey(it)));
+  const all = [...state.plan.items].sort((a, b) => order(a) - order(b) || a.row - b.row)
+    .filter((it) => !seen.has(gradeKey(it)) && seen.add(gradeKey(it)))
+    .map((it) => {
+      const c = itemCourse(it);
+      const x = c || it.custom || it.snap || {};
+      return { it, c, level: String(x.level || "–"), areas: c ? c.areas : x.teknik ? ["Teknik"] : [] };
+    });
+  const grades = showGrades();
 
-  let hpNum = 0, sum = 0, missing = 0;
+  // Filter
+  const lvRank = (l) => (LEVELS.includes(l) ? LEVELS.indexOf(l) : 99);
+  const levels = [...new Set(all.map((r) => r.level))].sort((a, b) => lvRank(a) - lvRank(b) || a.localeCompare(b));
+  const areas = [...new Set(all.flatMap((r) => r.areas))].sort((a, b) => a.localeCompare(b, "sv"));
+  if (state.listLevel.length > 1 && !levels.includes(state.listLevel)) state.listLevel = "";
+  if (state.listArea && !areas.includes(state.listArea)) state.listArea = "";
+  const filtered = !!(state.listLevel || state.listArea);
+  const shown = all.filter((r) => levelMatch(r.level, state.listLevel) && (!state.listArea || r.areas.includes(state.listArea)));
+  const sum = (st) => shown.filter((r) => !st || r.it.status === st).reduce((s, r) => s + itemHp(r.it), 0);
+
+  // Betyg (bara klara kurser, och oberoende av filtret)
+  const doneRows = all.filter((r) => r.it.status === "done").map((r) => r.it);
+  let hpNum = 0, total = 0, missing = 0;
   const dist = { 3: 0, 4: 0, 5: 0 };
-  for (const it of rows) {
+  for (const it of doneRows) {
     const g = state.grades[gradeKey(it)];
     if (!g) { missing++; continue; }
     if (NUM_GRADES.includes(g)) {
       const hp = itemHp(it);
-      hpNum += hp; sum += hp * Number(g);
+      hpNum += hp; total += hp * Number(g);
       dist[g] += hp;
     }
   }
-  const gpa = hpNum ? sum / hpNum : null;
+  const gpa = hpNum ? total / hpNum : null;
   const maxDist = Math.max(1, ...Object.values(dist));
-  const series = gpaSeries(rows);
+  const series = grades ? gpaSeries(doneRows) : [];
 
-  const byYear = Array.from({ length: state.plan.years }, (_, i) => i + 1).map((y) => {
-    const list = rows.filter((it) => it.year === y);
-    if (!list.length) return "";
+  const years = [...new Set(shown.map((r) => r.it.year))].sort((a, b) => a - b);
+  const byYear = years.map((y) => {
+    const list = shown.filter((r) => r.it.year === y);
     return `
       <div class="card grade-year">
-        <h2>År ${y}</h2>
-        ${list.map((it) => {
+        <h2>År ${y} <span class="muted small">${list.reduce((s, r) => s + itemHp(r.it), 0)} hp</span></h2>
+        ${list.map(({ it, c, level, areas: ar }) => {
           const g = state.grades[gradeKey(it)] || "";
-          const c = itemCourse(it);
           return `
-            <div class="grade-row">
+            <div class="grade-row ${it.status}">
               <div>
-                <div class="course-name">${esc(itemName(it))}</div>
-                <div class="course-meta"><span>${esc(c?.code || it.custom?.code || "")}</span><span>${itemHp(it)} hp</span>${it.summer ? `<span class="tag">Sommar</span>` : ""}</div>
+                <button class="course-name link-like" data-goto="${esc(it.id)}"><span class="list-dot"></span>${esc(itemName(it))}</button>
+                <div class="course-meta">
+                  <span>${esc(c?.code || it.custom?.code || "")}</span><span>${itemHp(it)} hp</span>
+                  <span class="tag ${level.startsWith("A") ? "adv" : ""}">${esc(level)}</span>
+                  <span>${esc(it.summer ? "Sommar" : periodText(it))}</span>
+                  ${it.status !== "done" ? `<span class="tag">${esc(STATUSES[it.status] || "")}</span>` : ""}
+                  ${ar.length ? `<span class="muted">${esc(ar.join(", "))}</span>` : ""}
+                </div>
               </div>
+              ${grades && it.status === "done" ? `
               <div class="seg grade-seg" role="group" aria-label="Betyg för ${esc(itemName(it))}">
                 ${GRADES.map((v) => `<button data-grade="${esc(gradeKey(it))}" data-value="${v}" class="${g === v ? "on" : ""}" aria-pressed="${g === v}">${v}</button>`).join("")}
-              </div>
+              </div>` : ""}
             </div>`;
         }).join("")}
       </div>`;
   }).join("");
 
-  app.innerHTML = `
-    <div class="stack">
-      <div>
-        <h1>Mina betyg</h1>
-        <p class="muted" style="margin:0">Fyll i betyg för kurser som är markerade som klara i din plan. Betygen sparas bara för dig och visas aldrig för andra ${who()}.</p>
-      </div>
+  const gradeBlock = !grades ? "" : `
       <div class="stats">
         <div class="card stat main"><span class="stat-label">Viktat snitt</span><span class="stat-value">${gpa ? gpa.toFixed(2) : "–"}</span><span class="muted small">viktat med hp, betyg 3–5</span></div>
-        <div class="card stat"><span class="stat-label">hp med sifferbetyg</span><span class="stat-value">${hpNum}</span><span class="muted small">${missing ? `${plural(missing, "kurs", "kurser")} utan betyg` : "Alla klara kurser har betyg"}</span></div>
+        <div class="card stat"><span class="stat-label">hp med sifferbetyg</span><span class="stat-value">${hpNum}</span><span class="muted small">${missing ? `${plural(missing, "klar kurs", "klara kurser")} utan betyg` : "Alla klara kurser har betyg"}</span></div>
         <div class="card stat dist">
           <span class="stat-label">Fördelning (hp)</span>
           ${["5", "4", "3"].map((g) => `<div class="dist-row"><span>${g}</span><div class="dist-bar"><i style="width:${(dist[g] / maxDist) * 100}%"></i></div><span class="muted">${dist[g]}</span></div>`).join("")}
         </div>
       </div>
-      ${rows.length ? `<div class="card">
+      ${doneRows.length ? `<div class="card">
         <h2 style="margin-top:0">Viktat snitt över tid</h2>
         <p class="muted small" style="margin-top:-6px">Ditt sammanlagda viktade snitt efter varje termin. Kurser räknas till terminen då de slutar.${state.plan.start_year ? "" : " Fyll i startår under Min plan för att se årtal."}</p>
         ${gpaChart(series)}
-      </div>` : ""}
-      ${byYear || `<div class="card empty">Inga kurser är markerade som klara ännu. Markera kurser som klara under Min plan.</div>`}
-      <p class="muted small">G och VG räknas inte in i snittet. Klicka på ett valt betyg igen för att ta bort det.</p>
+      </div>` : ""}`;
+
+  const lvOpt = (v, label) => `<option value="${esc(v)}" ${state.listLevel === v ? "selected" : ""}>${esc(label)}</option>`;
+  app.innerHTML = `
+    <div class="stack">
+      <div>
+        <h1>Mina kurser</h1>
+        <p class="muted" style="margin:0">Alla kurser i din plan samlade på ett ställe. Klicka på en kurs för att öppna den i planen.</p>
+        <label class="check grade-toggle"><input type="checkbox" id="show-grades" ${grades ? "checked" : ""}> Visa betyg och snitt</label>
+        ${grades ? `<p class="muted small" style="margin:4px 0 0">Du kan fylla i betyg för kurser som är markerade som klara. Betygen sparas bara för dig och visas aldrig för andra ${who()}.</p>` : ""}
+      </div>
+      ${gradeBlock}
+      ${all.length ? `<div class="list-filters">
+        <select id="list-level" aria-label="Nivå">
+          ${lvOpt("", "Alla nivåer")}${lvOpt("G", "Grundnivå (G)")}${lvOpt("A", "Avancerad nivå (A)")}
+          <optgroup label="Exakt nivå">${levels.map((l) => lvOpt(l, l)).join("")}</optgroup>
+        </select>
+        <select id="list-area" aria-label="Huvudområde"><option value="">Alla huvudområden</option>${areas.map((a) => `<option ${a === state.listArea ? "selected" : ""}>${esc(a)}</option>`).join("")}</select>
+      </div>
+      <p class="list-sum"><strong>${sum()} hp${filtered ? " som matchar filtret" : " i planen"}</strong> <span class="muted">· ${plural(shown.length, "kurs", "kurser")} · ${sum("done")} hp klara · ${sum("ongoing")} hp läser nu · ${sum("planned")} hp planerade</span></p>` : ""}
+      ${byYear || (all.length ? `<div class="card empty">Inga kurser matchar filtret.</div>` : `<div class="card empty">Din plan är tom. Lägg till kurser under Min plan.</div>`)}
+      ${grades ? `<p class="muted small">G och VG räknas inte in i snittet. Klicka på ett valt betyg igen för att ta bort det.</p>` : ""}
     </div>`;
 
-  bindGpaChart(series);
+  if (grades) bindGpaChart(series);
+  $("#show-grades").onchange = (e) => { try { localStorage.setItem(SHOW_GRADES_KEY, e.target.checked ? "1" : ""); } catch { /* ignorera */ } renderGrades(); };
+  const lv = $("#list-level"), ar = $("#list-area");
+  if (lv) lv.onchange = (e) => { state.listLevel = e.target.value; renderGrades(); };
+  if (ar) ar.onchange = (e) => { state.listArea = e.target.value; renderGrades(); };
   app.onclick = (ev) => {
+    const go = ev.target.closest("[data-goto]");
+    if (go) return gotoItem(go.dataset.goto);
     const b = ev.target.closest("[data-grade]");
     if (!b) return;
     const k = b.dataset.grade;

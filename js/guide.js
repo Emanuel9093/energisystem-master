@@ -148,7 +148,7 @@ export function guideHTML(prog) {
           <div><h3>Min plan</h3><p>Dina fem år, ett år i taget, och examenskraven. Välj <em>Bara klara kurser</em> för att se hur långt du har kommit.</p></div>
           <div><h3>${Who}</h3><p>Sök efter en person eller kurs. Under sökrutan ser du vilka andra ${who} som läser samma kurser som du, samtidigt. Klicka på en person för att se hela hens plan.</p></div>
           <div><h3>Kurspoolen</h3><p>Alla kurser med behörighet, betygsfördelning, stjärnor och när de ges, sorterade i mappar. Lägg till en kurs i planen direkt härifrån. Är något fel kan du föreslå en ändring, som en administratör godkänner.</p></div>
-          <div><h3>Mina betyg</h3><p>Fyll i betyg för klara kurser så räknas ditt snitt ut automatiskt, viktat med hp. G och VG räknas inte in.</p></div>
+          <div><h3>Mina kurser</h3><p>Alla kurser i planen i en lista som du kan filtrera på nivå och huvudområde. Kryssa i <em>Visa betyg och snitt</em> om du vill fylla i betyg för klara kurser; snittet räknas då ut viktat med hp. G och VG räknas inte in.</p></div>
         </div>
       </section>
 
