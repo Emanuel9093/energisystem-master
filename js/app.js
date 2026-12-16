@@ -531,6 +531,7 @@ $("#tabs").addEventListener("click", (ev) => {
   state.view = b.dataset.view;
   sessionSet("es-view", state.view);
   render();
+  scrollTo(0, 0);
 });
 
 // ---------- Guide ----------
@@ -690,6 +691,14 @@ function yearCard(y) {
     ${items.length ? "" : `<p class="muted small empty-hint">Klicka på en tom ruta för att välja kurs för den perioden.</p>`}`;
 }
 
+// Vid byte av år: visa årsflikarna och året högst upp, så att sidan inte hamnar mitt i rutnätet.
+function showYearTop() {
+  const nav = document.querySelector(".year-tabs");
+  if (!nav) return;
+  const top = nav.getBoundingClientRect().top + scrollY - (document.querySelector("header")?.offsetHeight || 0) - 8;
+  if (Math.abs(scrollY - top) > 4) scrollTo({ top: Math.max(0, top), behavior: "instant" });
+}
+
 function bindPlan() {
   $("#p-name").oninput = (e) => {
     state.plan.name = e.target.value;
@@ -721,9 +730,9 @@ function bindPlan() {
     if (t.closest("#open-guide")) { markGuideSeen(); return showGuide(); }
     if (t.closest("#hide-welcome")) { markGuideSeen(); return renderPlan(); }
     const yb = t.closest("[data-year]");
-    if (yb) { state.year = Number(yb.dataset.year); selectSummer(null); return renderPlan(); }
+    if (yb) { state.year = Number(yb.dataset.year); selectSummer(null); renderPlan(); return showYearTop(); }
     const sb = t.closest("[data-summer]");
-    if (sb) { selectSummer(Number(sb.dataset.summer)); return renderPlan(); }
+    if (sb) { selectSummer(Number(sb.dataset.summer)); renderPlan(); return showYearTop(); }
     const ab = t.closest("[data-add-summer]");
     if (ab) {
       const n = Number(ab.dataset.addSummer);
@@ -1067,10 +1076,12 @@ function eligOf(it) {
   return e && e.state !== "ok" ? e : null;
 }
 const ELIG_TEXT = { missing: "Du är inte behörig enligt planen", pending: "Du blir behörig när planerade kurser är klara" };
+// Kort text i kursens hörn
+const LAMP_TEXT = { missing: "Ej behörig enligt plan", pending: "Snart behörig" };
 // Lampa med texten "Behörighet" i kursens hörn, eller bara en prick (dot = true) i listor.
 const lamp = (e, dot = false) => (!e ? "" : dot
   ? `<span class="lamp ${e.state}" aria-hidden="true"></span>`
-  : `<span class="lamp-tag ${e.state}" aria-label="${ELIG_TEXT[e.state]}"><i></i>Behörighet</span>`);
+  : `<span class="lamp-tag ${e.state}" aria-label="${ELIG_TEXT[e.state]}"><i></i>${LAMP_TEXT[e.state]}</span>`);
 const eligTitle = (e) => (e ? `. ${ELIG_TEXT[e.state]}: ${e.items.filter((i) => i.state !== "ok").map((i) => i.text).join(", ")}` : "");
 
 // Dialogen används av kursväljaren, kursdetaljer och kurspoolens formulär.
@@ -1467,13 +1478,13 @@ function renderReqs() {
       <span class="big">${shown.allOk ? "✓" : left}</span>
       <div>
         <strong>${shown.allOk ? "Uppfyller examenskraven" : `${left} krav är inte uppfyllda`}</strong>
-        <span>${shown.total} hp ${state.scope === "done" ? "klara" : "i planen"} · ${done.total} hp klara</span>
+        <span>${state.scope === "done" ? `${done.total} hp klara` : `${all.total} hp i planen · ${done.total} hp klara`}</span>
       </div>
     </div>
-    ${areaPanel()}
     ${rows}
     <div class="legend"><span><i style="background:var(--ok)"></i>Klart</span><span><i style="background:var(--accent);opacity:.35"></i>Läser/planerat</span></div>
     ${shown.warnings.length ? `<div class="warnings">${shown.warnings.map((w) => `<div>${esc(w)}</div>`).join("")}</div>` : ""}
+    ${areaPanel()}
     <p class="save-state" id="save-state">${esc(state.saveState)}</p>`;
 
   $("#area-panel").addEventListener("toggle", (e) => { try { sessionStorage.setItem("es-areas-open", e.target.open ? "1" : ""); } catch { /* ignorera */ } });
@@ -2151,6 +2162,12 @@ function renderMates() {
         <p class="muted" style="margin:0">Sidan är öppen för alla ${who()}. Se vilka som läser samma kurser som du, samtidigt, och klicka på en person för att se hela hens plan. ${whoN(state.mates.filter((m) => !otherProgram(m)).length)} har lagt in sina kurser. Studenter från andra program kan du söka fram och lägga till som vänner. Bara de som har fyllt i sitt namn under Min plan syns här.</p>
       </div>
       ${me.name?.trim() ? "" : `<div class="warn-box small"><strong>Du har inte fyllt i ditt namn.</strong> Andra kan inte se dig eller söka fram dig förrän du skriver ditt namn under Min plan.</div>`}
+      <section class="card">
+        <h2 style="margin:0 0 10px">Sök</h2>
+        <input type="search" id="mate-q" placeholder="Sök person eller kurs" value="${esc(state.mateQuery)}" style="width:100%">
+        <div id="mate-results" style="margin-top:10px">${searchHtml}</div>
+      </section>
+
       <div class="legend"><span><span class="dot done"></span> Klar</span><span><span class="dot ongoing"></span> Läser nu</span><span><span class="dot planned"></span> Planerar</span></div>
 
       <section class="card" style="padding:0">
@@ -2160,11 +2177,6 @@ function renderMates() {
 
       ${friendsHtml}
 
-      <section class="card">
-        <h2 style="margin:0 0 10px">Sök</h2>
-        <input type="search" id="mate-q" placeholder="Sök person eller kurs" value="${esc(state.mateQuery)}" style="width:100%">
-        <div id="mate-results" style="margin-top:10px">${searchHtml}</div>
-      </section>
     </div>`;
 
   app.onclick = (ev) => {
