@@ -126,7 +126,7 @@ export function guideHTML(prog) {
       <section class="card" id="g-ord">
         <details>
           <summary><h2 style="display:inline">Ord som är bra att kunna</h2></summary>
-          <dl class="terms">
+          <dl class="glossary">
             <dt>Nivå</dt><dd>G1N, G1F, G2F och G2E är grundnivå. <strong>A1N, A1F och A2E är avancerad nivå</strong>: A1N är första kursen på avancerad nivå, A1F bygger på tidigare kurser på avancerad nivå, och A2E är examensarbetet.</dd>
             <dt>Huvudområde</dt><dd>Ämnet kursen räknas till, till exempel teknik, matematik eller fysik. Examenskraven räknar hp inom teknik. En kurs kan ha flera huvudområden.</dd>
             ${es ? `<dt>Teknik och system</dt><dd>Tio hp-kurser i år 4 om ett energislag, till exempel Vindkraft, Kärnkraft och Solenergi. Du behöver minst tre.</dd>` : ""}

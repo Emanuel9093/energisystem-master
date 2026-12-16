@@ -748,8 +748,8 @@ button.person:hover { background: var(--accent-soft); outline: 1px solid var(--e
 .sug-diff .now { font-weight: 600; }
 
 /* Guiden: ordlista */
-.terms { margin: 10px 0 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; }
-.terms dt { font-weight: 700; }
-.terms dd { margin: 0; }
-@media (max-width: 600px) { .terms { grid-template-columns: 1fr; } .terms dd { margin-bottom: 6px; } }
+.glossary { margin: 10px 0 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; }
+.glossary dt { font-weight: 700; }
+.glossary dd { margin: 0; }
+@media (max-width: 600px) { .glossary { grid-template-columns: 1fr; } .glossary dd { margin-bottom: 6px; } }
 #g-ord summary { cursor: pointer; }
