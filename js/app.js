@@ -56,6 +56,8 @@ const state = {
   poolArea: "",
   poolLevel: "",
   poolSem: "",
+  listLevel: "", // filter i listan "Alla mina kurser"
+  listArea: "",
   poolSort: sessionGet("es-pool-sort") || "plan",
   // På mobil visas ett halvår i taget. Från början det halvår som pågår nu (jan–jun är VT).
   half: sessionGet("es-half") || (new Date().getMonth() < 6 ? "vt" : "ht"),
@@ -1506,6 +1508,49 @@ function areaPanel() {
     </details>`;
 }
 
+// Alla kurser i planen samlade, med filter på nivå och huvudområde.
+function courseListPanel() {
+  const seen = new Set();
+  const rows = [];
+  for (const it of state.plan.items) {
+    const key = it.code || it.id;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const c = itemCourse(it);
+    const x = c || it.custom || it.snap || {};
+    rows.push({ it, level: String(x.level || "–"), areas: c ? c.areas : x.teknik ? ["Teknik"] : [] });
+  }
+  rows.sort((a, b) => a.it.year - b.it.year || (a.it.summer ? 5 : a.it.period) - (b.it.summer ? 5 : b.it.period) || itemName(a.it).localeCompare(itemName(b.it), "sv"));
+  const lvRank = (l) => (LEVELS.includes(l) ? LEVELS.indexOf(l) : 99);
+  const levels = [...new Set(rows.map((r) => r.level))].sort((a, b) => lvRank(a) - lvRank(b) || a.localeCompare(b));
+  const areas = [...new Set(rows.flatMap((r) => r.areas))].sort((a, b) => a.localeCompare(b, "sv"));
+  if (state.listLevel && !levels.includes(state.listLevel)) state.listLevel = "";
+  if (state.listArea && !areas.includes(state.listArea)) state.listArea = "";
+  const shown = rows.filter((r) => (!state.listLevel || r.level === state.listLevel) && (!state.listArea || r.areas.includes(state.listArea)));
+  const sum = (st) => shown.filter((r) => !st || r.it.status === st).reduce((s, r) => s + itemHp(r.it), 0);
+  let open = false;
+  try { open = sessionStorage.getItem("es-list-open") === "1"; } catch { /* ignorera */ }
+  return `
+    <details class="area-panel course-list" id="list-panel" ${open ? "open" : ""}>
+      <summary>Alla mina kurser (${rows.length})</summary>
+      <div class="list-filters">
+        <select id="list-level" aria-label="Nivå"><option value="">Alla nivåer</option>${levels.map((l) => `<option ${l === state.listLevel ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
+        <select id="list-area" aria-label="Huvudområde"><option value="">Alla huvudområden</option>${areas.map((a) => `<option ${a === state.listArea ? "selected" : ""}>${esc(a)}</option>`).join("")}</select>
+      </div>
+      ${shown.length ? `<table>
+        <thead><tr><th>Kurs</th><th>Nivå</th><th>hp</th></tr></thead>
+        <tbody>${shown.map((r) => `
+          <tr class="${r.it.status}" data-list-item="${esc(r.it.id)}" title="${esc(STATUSES[r.it.status] || "")}">
+            <td><span class="list-dot"></span><span class="list-name">${esc(itemName(r.it))}</span><span class="muted small list-when">${esc(whenText(r.it))}${r.areas.length ? " · " + esc(r.areas.join(", ")) : ""}</span></td>
+            <td>${esc(r.level)}</td><td>${itemHp(r.it)}</td>
+          </tr>`).join("")}</tbody>
+        <tfoot><tr><td>Summa${state.listLevel || state.listArea ? " (filtrerat)" : ""}</td><td></td><td>${sum()}</td></tr></tfoot>
+      </table>
+      <p class="muted small">${sum("done")} hp klara · ${sum("ongoing")} hp läser nu · ${sum("planned")} hp planerade. Klicka på en kurs för att öppna den.</p>`
+      : `<p class="muted small">Inga kurser matchar filtret.</p>`}
+    </details>`;
+}
+
 function renderReqs() {
   const all = evaluate(state.plan, ["done", "ongoing", "planned"]);
   const done = evaluate(state.plan, ["done"]);
@@ -1545,9 +1590,15 @@ function renderReqs() {
     <div class="legend"><span><i style="background:var(--ok)"></i>Klart</span><span><i style="background:var(--accent);opacity:.35"></i>Läser/planerat</span></div>
     ${shown.warnings.length ? `<div class="warnings">${shown.warnings.map((w) => `<div>${esc(w)}</div>`).join("")}</div>` : ""}
     ${areaPanel()}
+    ${courseListPanel()}
     <p class="save-state" id="save-state">${esc(state.saveState)}</p>`;
 
   $("#area-panel").addEventListener("toggle", (e) => { try { sessionStorage.setItem("es-areas-open", e.target.open ? "1" : ""); } catch { /* ignorera */ } });
+  $("#list-panel").addEventListener("toggle", (e) => { try { sessionStorage.setItem("es-list-open", e.target.open ? "1" : ""); } catch { /* ignorera */ } });
+  const keepOpen = () => { try { sessionStorage.setItem("es-list-open", "1"); } catch { /* ignorera */ } };
+  $("#list-level").onchange = (e) => { state.listLevel = e.target.value; keepOpen(); renderReqs(); };
+  $("#list-area").onchange = (e) => { state.listArea = e.target.value; keepOpen(); renderReqs(); };
+  $("#list-panel").querySelectorAll("[data-list-item]").forEach((tr) => (tr.onclick = (ev) => { ev.stopPropagation(); gotoItem(tr.dataset.listItem); }));
   $("#reqs").querySelectorAll("[data-scope]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); state.scope = b.dataset.scope; renderReqs(); }));
 }
 
