@@ -2236,7 +2236,7 @@ function renderMates() {
   // 1. Mina pågående och planerade kurser, och vem som läser dem samtidigt
   const order = (it) => it.year * 10 + (it.summer ? 5 : it.period);
   const mine = me.items.filter((it) => it.status !== "done").sort((a, b) => order(a) - order(b) || a.row - b.row);
-  const mineHtml = mine.map((it) => {
+  const rowsOfMine = mine.map((it) => {
     const key = itemKey(it);
     const same = [], other = [];
     for (const m of state.mates) {
@@ -2244,6 +2244,12 @@ function renderMates() {
       if (!mi) continue;
       (sameTime(me, it, m, mi) ? same : other).push({ m, mi });
     }
+    return { it, same, other };
+  });
+  // Överst bara kurserna där någon annan läser samtidigt. Resten ligger ihopfällda.
+  const sharedRows = rowsOfMine.filter((x) => x.same.length);
+  const aloneRows = rowsOfMine.filter((x) => !x.same.length);
+  const courseRow = ({ it, same, other }) => {
     const cal = calendarText(me, it);
     return `
       <div class="mate-course">
@@ -2257,7 +2263,7 @@ function renderMates() {
           ${other.length ? `<div class="other-time"><span class="muted small">Vid annan tid:</span> <div class="people">${other.map(({ m, mi }) => personChip(m, mi.status)).join("")}</div></div>` : ""}
         </div>
       </div>`;
-  }).join("");
+  };
 
   // 2. Sök ESare eller kurs
   const noDot = (html) => html.replace(/<span class="dot[^>]*><\/span>/, "");
@@ -2302,7 +2308,7 @@ function renderMates() {
     <div class="stack">
       <div>
         <h1>${Who()}</h1>
-        <p class="muted" style="margin:0">Sidan är öppen för alla ${who()}. Se vilka som läser samma kurser som du, samtidigt, och klicka på en person för att se hela hens plan. ${whoN(state.mates.filter((m) => !otherProgram(m)).length)} har lagt in sina kurser. Studenter från andra program kan du söka fram och lägga till som vänner. Bara de som har fyllt i sitt namn under Min plan syns här.</p>
+        <p class="muted" style="margin:0">Se vem som läser samma kurser som du, samtidigt. Klicka på en person för att se hela planen. ${whoN(state.mates.filter((m) => !otherProgram(m)).length)} har lagt in sina kurser. Bara de som har fyllt i sitt namn syns.</p>
       </div>
       ${me.name?.trim() ? "" : `<div class="warn-box small"><strong>Du har inte fyllt i ditt namn.</strong> Andra kan inte se dig eller söka fram dig förrän du skriver ditt namn under Min plan.</div>`}
       <section class="card">
@@ -2311,12 +2317,16 @@ function renderMates() {
         <div id="mate-results" style="margin-top:10px">${searchHtml}</div>
       </section>
 
-      <div class="legend"><span><span class="dot done"></span> Klar</span><span><span class="dot ongoing"></span> Läser nu</span><span><span class="dot planned"></span> Planerar</span></div>
-
       <section class="card" style="padding:0">
-        <h2 class="card-title">Mina pågående och planerade kurser</h2>
-        ${mineHtml || `<p class="muted empty-pad">Du har inga pågående eller planerade kurser. Lägg till kurser under Min plan.</p>`}
+        <h2 class="card-title">Kurser du läser samtidigt som andra (${sharedRows.length})</h2>
+        <div class="legend" style="margin:0;padding:0 16px 8px"><span><span class="dot done"></span> Klar</span><span><span class="dot ongoing"></span> Läser nu</span><span><span class="dot planned"></span> Planerar</span></div>
+        ${sharedRows.map(courseRow).join("") || `<p class="muted empty-pad">${mine.length ? `Ingen annan ${one()} läser dina kurser samtidigt som du ännu.` : "Du har inga pågående eller planerade kurser. Lägg till kurser under Min plan."}</p>`}
       </section>
+      ${aloneRows.length ? `
+        <details class="card" style="padding:0">
+          <summary class="card-title" style="cursor:pointer">Övriga kurser där ingen läser samtidigt (${aloneRows.length})</summary>
+          ${aloneRows.map(courseRow).join("")}
+        </details>` : ""}
 
       ${friendsHtml}
 
