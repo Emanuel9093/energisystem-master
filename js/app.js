@@ -2353,9 +2353,9 @@ function openPerson(id) {
   const blocks = [];
   for (let y = 1; y <= m.years; y++) {
     const list = m.items.filter((it) => it.year === y && !it.summer).sort((a, b) => a.period - b.period || a.row - b.row);
-    blocks.push({ title: `År ${y}`, sub: m.start_year ? `${m.start_year + y - 1}/${String(m.start_year + y).slice(2)}` : "", list });
+    blocks.push({ y, title: `År ${y}`, sub: m.start_year ? `${m.start_year + y - 1}/${String(m.start_year + y).slice(2)}` : "", list });
     const sum = m.items.filter((it) => it.year === y && it.summer);
-    if (sum.length) blocks.push({ title: "Sommar", sub: m.start_year ? String(m.start_year + y) : `efter år ${y}`, list: sum });
+    if (sum.length) blocks.push({ y, title: "Sommar", sub: m.start_year ? String(m.start_year + y) : `efter år ${y}`, list: sum });
   }
   const rowHtml = (it) => `
     <li class="${myKeys.has(itemKey(it)) ? "shared" : ""}">
@@ -2363,6 +2363,14 @@ function openPerson(id) {
       <span class="pp-name">${esc(itemName(it))}${myKeys.has(itemKey(it)) ? ` <span class="tag mates">Du också</span>` : ""}</span>
       <span class="muted">${esc(periodText(it))} · ${itemHp(it)} hp</span>
     </li>`;
+  // År 1–3 är mest obligatoriska kurser, så de är dolda tills man väljer att visa dem.
+  const shown = blocks.filter((b) => b.list.length);
+  const early = shown.filter((b) => b.y <= 3);
+  const late = shown.filter((b) => b.y > 3);
+  const earlyN = early.reduce((n, b) => n + b.list.length, 0);
+  const blockHtml = (list) => list.map((b) => `
+        <h3 class="pick-h">${esc(b.title)}${b.sub ? ` <span class="muted">${esc(b.sub)}</span>` : ""} <span class="muted">· ${b.list.reduce((s, it) => s + itemHp(it), 0)} hp</span></h3>
+        <ul>${b.list.map(rowHtml).join("")}</ul>`).join("");
   openDialog(`
     <div class="dlg-head">
       <div>
@@ -2373,14 +2381,20 @@ function openPerson(id) {
     </div>
     <div class="legend" style="margin-top:0"><span><span class="dot done"></span> Klar</span><span><span class="dot ongoing"></span> Läser nu</span><span><span class="dot planned"></span> Planerar</span></div>
     <div class="person-plan">
-      ${blocks.filter((b) => b.list.length).map((b) => `
-        <h3 class="pick-h">${esc(b.title)}${b.sub ? ` <span class="muted">${esc(b.sub)}</span>` : ""} <span class="muted">· ${b.list.reduce((s, it) => s + itemHp(it), 0)} hp</span></h3>
-        <ul>${b.list.map(rowHtml).join("")}</ul>`).join("") || `<p class="muted">Inga kurser att visa.</p>`}
+      ${earlyN ? `<button type="button" class="btn small ghost" data-show-early>Visa år 1–3 (${earlyN} ${earlyN === 1 ? "kurs" : "kurser"})</button>
+        <div id="pp-early" hidden>${blockHtml(early)}</div>` : ""}
+      ${blockHtml(late) || (earlyN ? `<p class="muted">Inga kurser i år 4–5 ännu.</p>` : `<p class="muted">Inga kurser att visa.</p>`)}
     </div>
     <div class="dlg-foot">${otherProgram(m)
       ? `<button class="btn ${isFriend(m) ? "" : "primary"}" data-friend>${isFriend(m) ? "Ta bort som vän" : "Lägg till som vän"}</button>`
       : "<span></span>"}<button class="btn" data-close>Stäng</button></div>`, (ev) => {
     if (ev.target.closest("[data-friend]")) toggleFriend(m);
+    const se = ev.target.closest("[data-show-early]");
+    if (se) {
+      const box = $("#pp-early");
+      box.hidden = !box.hidden;
+      se.textContent = box.hidden ? `Visa år 1–3 (${earlyN} ${earlyN === 1 ? "kurs" : "kurser"})` : "Dölj år 1–3";
+    }
   });
 }
 
