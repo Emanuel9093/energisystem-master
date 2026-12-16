@@ -379,6 +379,62 @@ export async function saveGrades(user, grades) {
   if (error) throw error;
 }
 
+// ---------- Omdömen om kurser (0–5 stjärnor och en kort mening) ----------
+// mine: { kurs-id: { stars, comment } } för den inloggade. all: allas omdömen utan namn.
+
+export const COMMENT_MAX = 140;
+
+export async function loadRatings(user) {
+  if (DEMO) {
+    const mine = lsGet("es-ratings", {});
+    const all = [...DEMO_RATINGS, ...Object.entries(mine).map(([course_id, r]) => ({ course_id, ...r, mine: true }))];
+    return { mine, all };
+  }
+  const sb = await client();
+  const [m, a] = await Promise.all([
+    sb.from("course_ratings").select("course_id, stars, comment").eq("user_id", user.id),
+    sb.rpc("course_ratings_all"),
+  ]);
+  // Tabellen finns inte förrän schema.sql har körts igen; sidan fungerar ändå utan omdömen.
+  if (m.error || a.error) {
+    console.warn("Kunde inte läsa omdömen:", (m.error || a.error).message);
+    return { mine: {}, all: [], missing: true };
+  }
+  // Omdömena i all är utan namn. Märk de egna, så att de kan bytas ut när man ändrar sitt omdöme.
+  const all = a.data.map((r) => ({ ...r }));
+  for (const r of m.data) {
+    const own = all.find((x) => !x.mine && x.course_id === r.course_id && x.stars === r.stars && x.comment === r.comment);
+    if (own) own.mine = true;
+  }
+  return {
+    mine: Object.fromEntries(m.data.map((r) => [r.course_id, { stars: r.stars, comment: r.comment }])),
+    all,
+  };
+}
+
+// stars null tar bort omdömet.
+export async function saveRating(user, courseId, stars, comment = "") {
+  comment = txt(comment, COMMENT_MAX).trim();
+  if (DEMO) {
+    const mine = lsGet("es-ratings", {});
+    if (stars == null) delete mine[courseId]; else mine[courseId] = { stars, comment };
+    return lsSet("es-ratings", mine);
+  }
+  const sb = await client();
+  const { error } = stars == null
+    ? await sb.from("course_ratings").delete().eq("user_id", user.id).eq("course_id", courseId)
+    : await sb.from("course_ratings").upsert({ user_id: user.id, course_id: courseId, stars, comment, updated_at: new Date().toISOString() });
+  if (error) throw error;
+}
+
+const DEMO_RATINGS = [
+  { course_id: "1TE038", stars: 5, comment: "Rolig kurs med bra projekt." },
+  { course_id: "1TE038", stars: 4, comment: "" },
+  { course_id: "1FA410", stars: 3, comment: "Intressant men mycket att läsa." },
+  { course_id: "1TS359", stars: 4, comment: "Bra föreläsare." },
+  { course_id: "1TE700", stars: 2, comment: "Rörig labbdel." },
+];
+
 // ---------- Exempeldata för demoläget ----------
 
 // Lägger kurser på deras ordinarie plats (rad 0) – räcker för ESare-vyn.

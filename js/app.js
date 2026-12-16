@@ -7,6 +7,7 @@ import { PROFILES } from "./program-i.js";
 import * as store from "./store.js";
 import { guideHTML } from "./guide.js";
 import { eligibility } from "./prereq.js";
+import { distFor, DIST_SOURCE } from "./grade-dist.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const app = $("#app");
@@ -41,6 +42,7 @@ const state = {
   requests: null,
   poolRows: { courseRows: [], folderRows: [] },
   grades: {},
+  ratings: { mine: {}, all: [] }, // omdömen om kurser: mine per kurs-id, all utan namn
   view: sessionGet("es-view") || "plan",
   year: Number(sessionGet("es-year")) || 4,
   summer: Number(sessionGet("es-summer")) || null, // vald sommar (sommaren efter år N) eller null
@@ -53,6 +55,7 @@ const state = {
   poolArea: "",
   poolLevel: "",
   poolSem: "",
+  poolSort: sessionGet("es-pool-sort") || "plan",
   saveState: "",
 };
 
@@ -276,9 +279,10 @@ async function afterLogin() {
   }
   $("#tabs").hidden = false;
   try {
-    const [plan, mates, poolRows, grades, admin, friends] = await Promise.all([
+    const [plan, mates, poolRows, grades, admin, friends, ratings] = await Promise.all([
       store.loadMyPlan(state.user), store.loadClassmates(state.user), store.loadPool(), store.loadGrades(state.user), store.isAdmin(state.user),
       store.loadFriends(state.user),
+      store.loadRatings(state.user).catch((e) => { console.warn("Kunde inte läsa omdömen:", e.message); return { mine: {}, all: [] }; }),
     ]);
     // Utan namn syns man inte för andra. Namnet tas från skolmailen (fornamn.efternamn.xxxx@…)
     // eller, för andra adresser, från förfrågan som administratören godkände.
@@ -289,7 +293,7 @@ async function afterLogin() {
         if (!plan.isNew) store.saveMyPlan(state.user, plan).catch((e) => console.warn("Kunde inte spara namnet:", e.message));
       }
     }
-    Object.assign(state, { plan, allMates: mates, poolRows, grades, admin, friends, requests: null });
+    Object.assign(state, { plan, allMates: mates, poolRows, grades, admin, friends, ratings, requests: null });
     applyProgram(plan.program);
     filterMates();
     buildPool(poolRows.courseRows, poolRows.folderRows);
@@ -1155,10 +1159,19 @@ dlg.addEventListener("click", (ev) => {
     it.status = st.dataset.setStatus;
     changed();
     renderPlan();
-    // "Läser nu" och "Klar" stänger kursvyn direkt. "Planerar" håller den öppen.
-    if (it.status === "ongoing" || it.status === "done") return dlg.close();
-    return openItem(it.id);
+    // "Läser nu" stänger kursvyn direkt. "Klar" håller den öppen så att man kan ge kursen
+    // ett omdöme (om den finns i kurspoolen). "Planerar" håller den öppen.
+    if (it.status === "ongoing" || (it.status === "done" && !itemCourse(it))) return dlg.close();
+    openItem(it.id);
+    if (it.status === "done") dlg.querySelector(".rate-box")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    return;
   }
+  const rate = ev.target.closest("[data-rate]");
+  if (rate) return rateCourse(rate.dataset.course, Number(rate.dataset.rate), rate.dataset.item);
+  const rsave = ev.target.closest("[data-rate-save]");
+  if (rsave) return rateCourse(rsave.dataset.course, state.ratings.mine[rsave.dataset.course]?.stars ?? null, rsave.dataset.item);
+  const rdel = ev.target.closest("[data-rate-delete]");
+  if (rdel) return rateCourse(rdel.dataset.course, null, rdel.dataset.item);
   const eo = ev.target.closest("[data-elig-ok]");
   if (eo) {
     const it = state.plan.items.find((x) => x.id === eo.dataset.eligOk);
@@ -1243,6 +1256,8 @@ function openItem(id) {
     ${c?.prereq ? `<p class="small"><strong>Behörighet:</strong> ${esc(c.prereq)}</p>` : ""}
     ${eligBlock(it)}
     ${c?.note ? `<p class="small muted">${esc(c.note)}</p>` : ""}
+    ${c ? distBlock(c) : ""}
+    ${c ? ratingSummaryBlock(c.id) : ""}
     ${P().id === "I" && !c?.inStudyPlan ? `
       <h3 class="pick-h">Profilering</h3>
       <label class="field">Räkna kursen till en profilering
@@ -1256,6 +1271,7 @@ function openItem(id) {
     <div class="seg" role="group" aria-label="Status">
       ${Object.entries(STATUSES).reverse().map(([k, l]) => `<button data-set-status="${k}" data-id="${esc(it.id)}" class="${it.status === k ? "on" : ""}" aria-pressed="${it.status === k}">${l}</button>`).join("")}
     </div>
+    ${c && it.status === "done" ? rateBox(c.id, it.id) : ""}
     ${c ? `<h3 class="pick-h">${Who()} som läser kursen</h3>
       ${mates.length ? `<div class="people">${mates.map(({ m, it: mi }) => personChip(m, mi.status)).join("")}</div>` : `<p class="muted small">Ingen ännu.</p>`}` : ""}
     ${c?.oneOf ? pool.courses.filter((x) => x.oneOf === c.oneOf && x.id !== c.id).map((alt) => `
@@ -1265,6 +1281,92 @@ function openItem(id) {
       <button class="btn danger" data-remove="${esc(it.id)}">Ta bort från planen</button>
       <button class="btn" data-close>Klar</button>
     </div>`);
+}
+
+// ---------- Omdömen och betygsfördelning ----------
+
+// Snitt och kommentarer för en kurs från allas omdömen (utan namn)
+function ratingOf(courseId) {
+  const list = state.ratings.all.filter((r) => r.course_id === courseId);
+  if (!list.length) return null;
+  const avg = list.reduce((s, r) => s + r.stars, 0) / list.length;
+  const comments = list.filter((r) => r.comment?.trim()).sort((a, b) => String(b.updated_at || "").localeCompare(String(a.updated_at || "")));
+  return { avg, n: list.length, comments };
+}
+
+const fmtAvg = (x) => x.toFixed(1).replace(".", ",");
+const starText = (n) => "★".repeat(Math.round(n)) + "☆".repeat(5 - Math.round(n));
+
+function ratingTag(courseId) {
+  const r = ratingOf(courseId);
+  return r ? `<span class="tag stars" title="Snitt ${fmtAvg(r.avg)} av 5 från ${plural(r.n, "omdöme", "omdömen")}">★ ${fmtAvg(r.avg)} <small>(${r.n})</small></span>` : "";
+}
+
+function ratingSummaryBlock(courseId, max = 5) {
+  const r = ratingOf(courseId);
+  if (!r) return "";
+  return `
+    <div class="rating-sum">
+      <div><span class="stars-big" aria-hidden="true">${starText(r.avg)}</span> <strong>${fmtAvg(r.avg)}</strong> <span class="muted small">av 5 · ${plural(r.n, "omdöme", "omdömen")}</span></div>
+      ${r.comments.length ? `<ul class="comments">${r.comments.slice(0, max).map((x) => `<li><span class="stars-small" aria-label="${x.stars} av 5">${starText(x.stars)}</span> ${esc(x.comment)}</li>`).join("")}</ul>` : ""}
+    </div>`;
+}
+
+// Mitt omdöme om en klar kurs: 0–5 stjärnor och en kort mening
+function rateBox(courseId, itemId) {
+  const mine = state.ratings.mine[courseId];
+  const cur = mine?.stars;
+  const attrs = `data-course="${esc(courseId)}" data-item="${esc(itemId)}"`;
+  return `
+    <div class="rate-box">
+      <h3 class="pick-h" style="margin-top:0">Ditt omdöme</h3>
+      <p class="muted small" style="margin:0 0 6px">Hur var kursen i stort? Andra ser omdömet utan ditt namn.</p>
+      <div class="rate-stars" role="group" aria-label="Stjärnor">
+        <button type="button" class="star-zero ${cur === 0 ? "on" : ""}" data-rate="0" ${attrs} aria-pressed="${cur === 0}" title="0 stjärnor">0</button>
+        ${[1, 2, 3, 4, 5].map((n) => `<button type="button" class="star ${cur != null && n <= cur ? "on" : ""}" data-rate="${n}" ${attrs} aria-label="${n} av 5" aria-pressed="${cur === n}">★</button>`).join("")}
+        <span class="muted small">${cur == null ? "Inte betygsatt" : `${cur} av 5`}</span>
+      </div>
+      <div class="rate-comment">
+        <input id="rate-comment" maxlength="${store.COMMENT_MAX}" placeholder="En kort mening om kursen (valfritt)" value="${esc(mine?.comment || "")}">
+        <button type="button" class="btn small" data-rate-save ${attrs} ${cur == null ? "disabled title=\"Välj stjärnor först\"" : ""}>Spara</button>
+      </div>
+      ${mine ? `<button type="button" class="btn small ghost danger" data-rate-delete ${attrs}>Ta bort mitt omdöme</button>` : ""}
+      ${state.ratings.missing ? `<p class="warn-box small">Omdömen kan inte sparas än. Administratören behöver köra den nya delen av schema.sql i Supabase.</p>` : ""}
+    </div>`;
+}
+
+async function rateCourse(courseId, stars, itemId) {
+  const comment = stars == null ? "" : ($("#rate-comment")?.value || "").trim();
+  try {
+    await store.saveRating(state.user, courseId, stars, comment);
+  } catch (e) {
+    alert("Kunde inte spara omdömet: " + (e.message || e));
+    return;
+  }
+  const r = state.ratings;
+  r.all = r.all.filter((x) => !(x.course_id === courseId && x.mine));
+  if (stars == null) delete r.mine[courseId];
+  else {
+    r.mine[courseId] = { stars, comment };
+    r.all.push({ course_id: courseId, stars, comment, updated_at: new Date().toISOString(), mine: true });
+  }
+  if (itemId) openItem(itemId);
+}
+
+// Betygsfördelningen från Ladok som en stapel
+function distBlock(c) {
+  const d = distFor(c.code, c.id);
+  if (!d) return "";
+  const note = `${d.n.toLocaleString("sv-SE")} studenter${d.from ? `, gäller ${esc(d.from)}` : ""} · ${esc(DIST_SOURCE)}`;
+  if (d.scale === "G") return `<div class="dist"><strong class="small">Betygsfördelning</strong><p class="small" style="margin:2px 0">Betygsskalan är bara godkänd (G) eller underkänd. <span class="muted">${d.n.toLocaleString("sv-SE")} studenter har fått G${d.from ? `, gäller ${esc(d.from)}` : ""} · ${esc(DIST_SOURCE)}</span></p></div>`;
+  return `
+    <div class="dist">
+      <strong class="small">Betygsfördelning</strong>
+      <div class="dist-bar" role="img" aria-label="${d.parts.map((p) => `Betyg ${p.grade}: ${p.pct.toFixed(0)} procent`).join(", ")}">
+        ${d.parts.map((p) => `<span class="g${p.grade}" style="width:${p.pct.toFixed(1)}%" title="Betyg ${p.grade}: ${p.pct.toFixed(0)} % (${p.n.toLocaleString("sv-SE")} studenter)">${p.pct >= 12 ? `${p.grade}: ${p.pct.toFixed(0)} %` : ""}</span>`).join("")}
+      </div>
+      <p class="muted small" style="margin:2px 0 0">${note}. Underkända räknas inte.</p>
+    </div>`;
 }
 
 function eligBlock(it) {
@@ -1393,7 +1495,13 @@ function renderPool() {
     (!state.poolArea || c.areas.includes(state.poolArea)) &&
     (!state.poolLevel || String(c.level).startsWith(state.poolLevel)) &&
     (!state.poolSem || (state.poolSem === "any" ? c.anyPeriod || c.summer : c.offerings.some((o) => o.sem === state.poolSem))));
-  list.sort((a, b) => (a.year ?? 9) - (b.year ?? 9) || (a.offerings[0]?.periods[0] ?? 9) - (b.offerings[0]?.periods[0] ?? 9) || a.name.localeCompare(b.name, "sv"));
+  const byPlan = (a, b) => (a.year ?? 9) - (b.year ?? 9) || (a.offerings[0]?.periods[0] ?? 9) - (b.offerings[0]?.periods[0] ?? 9) || a.name.localeCompare(b.name, "sv");
+  if (state.poolSort === "stars") {
+    // Högst snitt först, kurser utan omdömen sist. Lika snitt: flest omdömen först.
+    const rt = new Map(list.map((c) => [c.id, ratingOf(c.id)]));
+    list.sort((a, b) => (rt.get(b.id)?.avg ?? -1) - (rt.get(a.id)?.avg ?? -1) || (rt.get(b.id)?.n ?? 0) - (rt.get(a.id)?.n ?? 0) || byPlan(a, b));
+  } else if (state.poolSort === "name") list.sort((a, b) => a.name.localeCompare(b.name, "sv"));
+  else list.sort(byPlan);
 
   const areas = [...new Set(pool.courses.flatMap((c) => c.areas))].sort((a, b) => a.localeCompare(b, "sv"));
 
@@ -1422,6 +1530,7 @@ function renderPool() {
           <input type="search" id="pool-q" placeholder="Sök kursnamn eller kurskod" value="${esc(state.poolQuery)}">
           <select id="pool-area" aria-label="Huvudområde"><option value="">Alla huvudområden</option>${areas.map((a) => `<option ${a === state.poolArea ? "selected" : ""}>${esc(a)}</option>`).join("")}</select>
           <select id="pool-level" aria-label="Nivå"><option value="">Alla nivåer</option><option value="G" ${state.poolLevel === "G" ? "selected" : ""}>Grundnivå</option><option value="A" ${state.poolLevel === "A" ? "selected" : ""}>Avancerad nivå</option></select>
+          <select id="pool-sort" aria-label="Sortera">${[["plan", "Sortera: år och period"], ["stars", "Sortera: flest stjärnor"], ["name", "Sortera: namn"]].map(([v, l]) => `<option value="${v}" ${state.poolSort === v ? "selected" : ""}>${l}</option>`).join("")}</select>
           <select id="pool-sem" aria-label="Termin"><option value="">HT och VT</option>${[["HT", "Höstterminen"], ["VT", "Vårterminen"], ["any", "Valfri period/sommar"]].map(([v, l]) => `<option value="${v}" ${state.poolSem === v ? "selected" : ""}>${l}</option>`).join("")}</select>
         </div>
         <div class="pool-list">
@@ -1449,6 +1558,7 @@ function poolCourseCard(c) {
         </div>
         <div class="pc-side">
           ${offeringText(c).map((t) => `<span class="sem">${esc(t)}</span>`).join("")}
+          ${ratingTag(c.id)}
           ${mine ? `<span class="tag ts">I din plan</span>` : ""}
           ${mates ? `<span class="tag mates">${whoN(mates)}</span>` : ""}
         </div>
@@ -1456,6 +1566,8 @@ function poolCourseCard(c) {
       <div class="pc-body">
         <div class="pc-prereq"><strong>Behörighet</strong><p>${c.prereq ? esc(c.prereq) : `<span class="muted">Inte ifyllt ännu. Klicka på Ändra och lägg till.</span>`}</p></div>
         ${c.note ? `<p class="small muted">${esc(c.note)}</p>` : ""}
+        ${distBlock(c)}
+        ${ratingSummaryBlock(c.id, 10)}
         <div class="course-meta">
           ${c.year ? `<span>Rekommenderat år ${esc(c.year)}</span>` : ""}
           ${folders.map((f) => `<span class="tag">${ICONS.folder} ${esc(f.name)}</span>`).join("")}
@@ -1485,6 +1597,7 @@ function bindPool() {
   $("#pool-area").onchange = (e) => { state.poolArea = e.target.value; renderPool(); };
   $("#pool-level").onchange = (e) => { state.poolLevel = e.target.value; renderPool(); };
   $("#pool-sem").onchange = (e) => { state.poolSem = e.target.value; renderPool(); };
+  $("#pool-sort").onchange = (e) => { state.poolSort = e.target.value; sessionSet("es-pool-sort", state.poolSort); renderPool(); };
 
   app.onclick = async (ev) => {
     const t = ev.target;

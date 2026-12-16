@@ -319,6 +319,42 @@ $$;
 revoke all on function public.my_request_name() from public, anon;
 grant execute on function public.my_request_name() to authenticated;
 
+-- ---------- Omdömen om kurser ----------
+-- 0–5 stjärnor och en kort mening om helhetsintrycket, för kurser man har klarat.
+-- Man ser och ändrar bara sina egna rader. Alla inloggade ser omdömena utan namn via
+-- course_ratings_all(), så att sidan kan visa snitt och kommentarer per kurs.
+create table if not exists public.course_ratings (
+  user_id    uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  course_id  text not null check (char_length(course_id) between 1 and 40),
+  stars      smallint not null check (stars between 0 and 5),
+  comment    text not null default '' check (char_length(comment) <= 140),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, course_id)
+);
+alter table public.course_ratings enable row level security;
+drop policy if exists "Egna omdömen" on public.course_ratings;
+create policy "Egna omdömen" on public.course_ratings
+  for all to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid());
+
+create or replace function public.course_ratings_all()
+returns table (course_id text, stars smallint, comment text, updated_at timestamptz)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select r.course_id, r.stars, r.comment, r.updated_at
+  from public.course_ratings r
+  where auth.uid() is not null
+$$;
+
+revoke all on function public.course_ratings_all() from public, anon;
+grant execute on function public.course_ratings_all() to authenticated;
+revoke all on public.course_ratings from anon;
+grant select, insert, update, delete on public.course_ratings to authenticated;
+
 grant select on public.admins to authenticated;
 grant select, insert, update, delete on public.allowed_emails to authenticated;
 grant insert on public.access_requests to anon, authenticated;
