@@ -31,6 +31,13 @@ PAGES = [
         "start": "Civilingenjörsprogrammet i energisystem",
         "end": "* Obligatorisk",
     },
+    {
+        "id": "i-studieplan",
+        "name": "Studieplan, Civilingenjörsprogrammet i industriell ekonomi",
+        "url": "https://www.uu.se/utbildning/studieplan?query=aec2f35d-04f4-4a33-9a54-44d67d940e26",
+        "start": "Civilingenjörsprogrammet i industriell ekonomi",
+        "end": "Utbildningsplan",
+    },
 ]
 
 MAX_LINES = 40  # så många ändrade rader sparas för att visas på sidan

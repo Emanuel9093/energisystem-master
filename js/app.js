@@ -2490,7 +2490,7 @@ function watchSection() {
   const alerts = watchAlerts();
   const when = (d) => new Date(d).toLocaleDateString("sv-SE", { day: "numeric", month: "long", year: "numeric" });
   if (!alerts.length) {
-    return `<p class="muted small" style="margin:0">Studieplanen på uu.se kontrollerades senast ${esc(when(w.checked_at))}. Inga nya ändringar.</p>`;
+    return `<p class="muted small" style="margin:0">Studieplanerna på uu.se kontrollerades senast ${esc(when(w.checked_at))}. Inga nya ändringar.</p>`;
   }
   return alerts.map((p) => `
     <section class="card watch-card">

@@ -1,0 +1,519 @@
+Civilingenjörsprogrammet i industriell ekonomi
+300 hp
+Studieplan, TIE2Y
+Giltig från och med höstterminen 2026
+Giltig från och med höstterminen 2025
+Giltig från och med höstterminen 2024
+Giltig från och med höstterminen 2023
+Giltig från och med höstterminen 2022
+Giltig från och med höstterminen 2021
+Giltig från och med höstterminen 2020
+Kod
+TIE2Y
+Fastställd av
+Teknisk-naturvetenskapliga fakultetsnämnden, 5 november 2025
+Diarienummer
+TEKNAT 2025/139
+Vad är en studieplan?
+Termin 1
+Kurserna Linjär algebra och geometri I, 5 hp (1MA025) och Linjär algebra I, 5 hp (1MA350) kan inte samtidigt ingå i examen. En av kurserna är obligatorisk inom examenskravet.
+Obligatoriska kurser
+Baskurs i matematik,
+5 hp
+(1MA010)
+Termin 1, period 1:
+5
+hp
+Huvudområde(n) med fördjupning:
+Matematik G1N
+Industriell ekonomi I: företagets funktioner,
+15 hp
+(1TS301)
+Termin 1, period 1:
+5
+hp
+Termin 1, period 2:
+5
+hp
+Termin 2, period 3:
+5
+hp
+Huvudområde(n) med fördjupning:
+Teknik G1N
+Introduktion till industrial analytics,
+5 hp
+(1TS302)
+Termin 1, period 1:
+5
+hp
+Huvudområde(n) med fördjupning:
+Teknik G1N
+Linjär algebra I,
+5 hp
+(1MA350)
+Termin 1, period 2:
+5
+hp
+Huvudområde(n) med fördjupning:
+Matematik G1F
+Industriella produktionsfilosofier,
+5 hp
+(1TS303)
+Termin 1, period 2:
+5
+hp
+Huvudområde(n) med fördjupning:
+Teknik G1N
+Termin 2
+Obligatoriska kurser
+Industriell ekonomi I: företagets funktioner,
+15 hp
+(1TS301)
+Termin 1, period 1:
+5
+hp
+Termin 1, period 2:
+5
+hp
+Termin 2, period 3:
+5
+hp
+Huvudområde(n) med fördjupning:
+Teknik G1N
+Envariabelanalys,
+10 hp
+(1MA013)
+Termin 2, period 3:
+5
+hp
+Termin 2, period 4:
+5
+hp
+Huvudområde(n) med fördjupning:
+Matematik G1F
+Programmering,
+10 hp
+(1DL042)
+Termin 2, period 3:
+5
+hp
+Termin 2, period 4:
+5
+hp
+Huvudområde(n) med fördjupning:
+Datavetenskap G1N, Teknik G1N
+Mekanik,
+5 hp
+(1FA104)
+Termin 2, period 4:
+5
+hp
+Huvudområde(n) med fördjupning:
+Fysik G1F, Teknik G1F
+Termin 3
+Introduktion till beräkningsvetenskap (1TD342) ersätter kursen Beräkningsvetenskap I (1TD393). Kurserna kan inte samtidigt ingå i examen. En av kurserna är obligatorisk inom examenskravet.
+Virtuell utveckling av automatiserade produktionssystem (1EL007) ersätter kursen Virtuell utveckling av automatiserade produktionssystem (1TS319). Kurserna kan inte samtidigt ingå i examen. En av kurserna är obligatorisk inom examenskravet.
+Obligatoriska kurser
+Linjär algebra II,
+5 hp
+(1MA024)
+Termin 3, period 1:
+5
+hp
+Huvudområde(n) med fördjupning:
+Matematik G1F
+Industriell ekonomi II: organisering, produktion och marknad,
+10 hp
+(1TS318)
+Termin 3, period 1:
+5
+hp
+Termin 3, period 2:
+5
+hp
+Huvudområde(n) med fördjupning:
+Teknik G1F
+Introduktion till beräkningsvetenskap,
+5 hp
+(1TD342)
+Termin 3, period 1:
+5
+hp
+Huvudområde(n) med fördjupning:
+Datavetenskap G1F, Matematik G1F, Teknik G1F
+Transformmetoder,
+5 hp
+(1MA034)
+Termin 3, period 2:
+5
+hp
+Huvudområde(n) med fördjupning:
+Matematik G1F
+Virtuell utveckling av automatiserade produktionssystem,
+5 hp
+(1EL007)
+Termin 3, period 2:
+5
+hp
+Huvudområde(n) med fördjupning:
+Teknik G1F
+Termin 4
+Obligatoriska kurser
+Flervariabelanalys, allmän kurs,
+5 hp
+(1MA017)
+Termin 4, period 3:
+5
+hp
+Huvudområde(n) med fördjupning:
+Matematik G1F
+Digitalteknik och elektronik,
+10 hp
+(1TE717)
+Termin 4, period 3:
+10
+hp
+Huvudområde(n) med fördjupning:
+Teknik G1F
+Reglerteknik I,
+5 hp
+(1RT490)
+Termin 4, period 4:
+5
+hp
+Huvudområde(n) med fördjupning:
+System i teknik och samhälle G2F, Teknik G2F
+Sannolikhet och statistik,
+5 hp
+(1MS005)
+Termin 4, period 4:
+5
+hp
+Huvudområde(n) med fördjupning:
+Matematik G1F
+Industriell ekonomi III: projekt i affärs- och teknikutveckling,
+5 hp
+(1TS320)
+Termin 4, period 4:
+5
+hp
+Huvudområde(n) med fördjupning:
+Teknik G2F
+Termin 5
+Obligatoriska kurser
+Industriell ekonomi IV: företaget och omvärlden,
+15 hp
+(1TS330)
+Termin 5, period 1:
+5
+hp
+Termin 5, period 2:
+5
+hp
+Termin 6, period 3:
+5
+hp
+Huvudområde(n) med fördjupning:
+Teknik G2F
+Algoritmer och datastrukturer I,
+5 hp
+(1DL210)
+Termin 5, period 1:
+5
+hp
+Huvudområde(n) med fördjupning:
+Datavetenskap G1F, Teknik G1F
+Databasteknik I,
+5 hp
+(1DL301)
+Termin 5, period 1:
+5
+hp
+Huvudområde(n) med fördjupning:
+Datavetenskap G2F, System i teknik och samhälle G2F, Teknik G2F
+Optimeringsmetoder,
+5 hp
+(1TD184)
+Termin 5, period 2:
+5
+hp
+Huvudområde(n) med fördjupning:
+Dataanalys A1N, Datavetenskap A1N, Teknik A1N, Tillämpad beräkningsvetenskap A1N
+Entreprenörskap, teknik och samhälle,
+5 hp
+(1TS368)
+Termin 5, period 2:
+5
+hp
+Huvudområde(n) med fördjupning:
+Teknik G2F
+Termin 6
+Obligatoriska kurser
+Industriell ekonomi IV: företaget och omvärlden,
+15 hp
+(1TS330)
+Termin 5, period 1:
+5
+hp
+Termin 5, period 2:
+5
+hp
+Termin 6, period 3:
+5
+hp
+Huvudområde(n) med fördjupning:
+Teknik G2F
+Statistisk slutledning för tekniska tillämpningar,
+5 hp
+(1TS325)
+Termin 6, period 3:
+5
+hp
+Huvudområde(n) med fördjupning:
+Bioinformatik A1N, Industriell teknik A1N, Teknik A1N
+Beräkningsvetenskap för dataanalys,
+5 hp
+(1TD352)
+Termin 6, period 3:
+5
+hp
+Huvudområde(n) med fördjupning:
+Datavetenskap G2F, Teknik G2F
+Självständigt arbete i industriell ekonomi,
+15 hp
+(1TS332)
+Termin 6, period 4:
+15
+hp
+Huvudområde(n) med fördjupning:
+Teknik G2E
+Termin 7
+I examen ska ingå minst 20 hp från den ena profileringen och minst 10 hp från den andra profileringen. Profileringskurser kan även läsas termin 8 och 9.
+Kurserna (1TE779) Organisering av kunskapsintensivt arbete och Organisering av teknikintensivt arbete (1TS363) kan inte ingå i examen samtidigt.
+Obligatoriska kurser
+Strategisk ledning av teknikintensiva företag,
+5 hp
+(1TS340)
+Termin 7, period 1:
+5
+hp
+Huvudområde(n) med fördjupning:
+Teknik A1N
+Ledarskap i en global värld,
+5 hp
+(1TS341)
+Termin 7, period 2:
+5
+hp
+Huvudområde(n) med fördjupning:
+Industriell teknik A1N, Teknik A1N
+Profilering Affärsutveckling och innovation
+Innovation - traditioner, teorier, trender,
+10 hp
+(1TE763)
+Termin 7, period 1:
+5
+hp
+Termin 7, period 2:
+5
+hp
+Huvudområde(n) med fördjupning:
+Industriell teknik A1F, Teknik A1F
+Organisering av teknikintensivt arbete,
+5 hp
+(1TS363)
+Termin 7, period 1:
+5
+hp
+Huvudområde(n) med fördjupning:
+Industriell teknik A1N, Teknik A1N
+Industriell projektledning II,
+5 hp
+(1TS328)
+Termin 7, period 2:
+5
+hp
+Huvudområde(n) med fördjupning:
+Industriell teknik A1F, Teknik A1F
+Profilering Industriell analys och digitalisering
+Informationsutvinning I,
+5 hp
+(1DL360)
+Termin 7, period 1:
+5
+hp
+Huvudområde(n) med fördjupning:
+Dataanalys A1N, Datavetenskap A1N, Teknik A1N
+Databasteknik II,
+5 hp
+(1DL400)
+Termin 7, period 2:
+5
+hp
+Huvudområde(n) med fördjupning:
+Dataanalys A1N, Datavetenskap A1N, Teknik A1N
+Artificiell intelligens för industriell analys,
+5 hp
+(1TS321)
+Termin 7, period 2:
+5
+hp
+Huvudområde(n) med fördjupning:
+Datavetenskap A1N, Industriell teknik A1N, Teknik A1N
+Cybersäkerhetsanalys,
+5 hp
+(1DT118)
+Termin 7, period 2:
+5
+hp
+Huvudområde(n) med fördjupning:
+Datavetenskap A1N, Teknik A1N
+Termin 8
+Kurserna Modellering och optimering av produktionssystem (1TS360) och Modellering och optimering av logistiska system(1TE776) kan inte ingå i examen samtidigt.
+Obligatoriska kurser
+Teknologisk förändring och industriell (om)organisering,
+5 hp
+(1TS342)
+Termin 8, period 3:
+5
+hp
+Huvudområde(n) med fördjupning:
+Industriell teknik A1F, Teknik A1F
+Profilering Affärsutveckling och innovation
+Design av hälsoinnovationer,
+5 hp
+(1TS311)
+Termin 8, period 3:
+5
+hp
+Huvudområde(n) med fördjupning:
+Industriell teknik A1N
+Ledning för hållbarhet i globala industriföretag,
+5 hp
+(1TE742)
+Termin 8, period 4:
+5
+hp
+Huvudområde(n) med fördjupning:
+Industriell teknik A1N, Teknik A1N
+Industrialisering,
+5 hp
+(1TE735)
+Termin 8, period 4:
+5
+hp
+Huvudområde(n) med fördjupning:
+Industriell teknik A1F
+Projekt - fördjupning i produktutveckling/marknadsanalys,
+5 hp
+(1TE051)
+Termin 8, period 4:
+5
+hp
+Huvudområde(n) med fördjupning:
+Industriell teknik A1F
+Profilering Industriell analys och digitalisering
+Statistisk maskininlärning,
+5 hp
+(1RT700)
+Termin 8, period 3:
+5
+hp
+Huvudområde(n) med fördjupning:
+Bildanalys och maskininlärning A1N, Dataanalys A1N, Datavetenskap A1N, Matematik A1N, Teknik A1N
+Data engineering I,
+5 hp
+(1TD169)
+Termin 8, period 3:
+5
+hp
+Huvudområde(n) med fördjupning:
+Dataanalys A1N, Datavetenskap A1N, Teknik A1N, Tillämpad beräkningsvetenskap A1N
+Modellering och optimering av produktionssystem,
+5 hp
+(1TS360)
+Termin 8, period 4:
+5
+hp
+Huvudområde(n) med fördjupning:
+Industriell teknik A1N, Teknik A1N
+Termin 9
+Kursen Etik i teknik och organisering (1TS353) kan ingå både i profileringen mot Affärsutveckling och innovation och profileringen mot Industriell analys och digitalisering.
+Obligatoriska kurser
+Teknik, affärsutveckling och ledning,
+10 hp
+(1TS364)
+Termin 9, period 1:
+5
+hp
+Termin 9, period 2:
+5
+hp
+Huvudområde(n) med fördjupning:
+Teknik A1F
+Vetenskapliga metoder för industriell ekonomi,
+10 hp
+(1TS352)
+Termin 9, period 1:
+5
+hp
+Termin 9, period 2:
+5
+hp
+Huvudområde(n) med fördjupning:
+Teknik A1F
+Valbara kurser
+Etik i teknik och organisering,
+5 hp
+(1TS353)
+Termin 9, period 1:
+5
+hp
+Huvudområde(n) med fördjupning:
+Teknik A1F
+Profilering Affärsutveckling och innovation
+Kreativitet och hållbar design i teknikbaserat entreprenörskap,
+5 hp
+(1TS344)
+Termin 9, period 1:
+5
+hp
+Huvudområde(n) med fördjupning:
+Teknik A1F
+Immaterialrätt och affärsjuridik,
+5 hp
+(2JS560)
+Termin 9, period 2:
+5
+hp
+Profilering Industriell analys och digitalisering
+Avancerad probabilistisk maskininlärning,
+5 hp
+(1RT705)
+Termin 9, period 1:
+5
+hp
+Huvudområde(n) med fördjupning:
+Dataanalys A1F, Datavetenskap A1F, Matematik A1F, Teknik A1F
+Avancerad simulering och preskriptiv analys,
+5 hp
+(1TS316)
+Termin 9, period 2:
+5
+hp
+Huvudområde(n) med fördjupning:
+Datavetenskap A1F, Industriell teknik A1F
+Termin 10
+Obligatoriska kurser
+Examensarbete i industriell ekonomi,
+30 hp
+(1TS354)
+Huvudområde(n) med fördjupning:
+Teknik A2E
+Tillvalskurser:
+Avancerad praktik i industriell ekonomi,
+5 hp
+(1TS355)
+Huvudområde(n) med fördjupning:
+Teknik A1N
+Utbildningsplan

@@ -3,6 +3,10 @@
     "es-studieplan": {
       "name": "Studieplan, Civilingenjörsprogrammet i energisystem",
       "url": "https://www.uu.se/utbildning/studieplan?query=10067"
+    },
+    "i-studieplan": {
+      "name": "Studieplan, Civilingenjörsprogrammet i industriell ekonomi",
+      "url": "https://www.uu.se/utbildning/studieplan?query=aec2f35d-04f4-4a33-9a54-44d67d940e26"
     }
   },
   "checked_at": "2026-12-16"
