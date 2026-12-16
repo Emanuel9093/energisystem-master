@@ -89,9 +89,14 @@ a { color: var(--accent); }
 .tabs::-webkit-scrollbar { display: none; }
 .tabs button { flex: none; white-space: nowrap; }
 @media (max-width: 760px) {
-  .topbar-inner { gap: 8px 16px; padding-top: 8px; padding-bottom: 8px; }
-  .tabs { order: 3; flex: 1 0 100%; flex-wrap: wrap; overflow: visible; }
-  .tabs button { padding: 7px 11px; }
+  .topbar-inner { gap: 4px 12px; padding-top: 6px; padding-bottom: 4px; min-height: 0; }
+  .brand img { width: 30px; height: 30px; }
+  .brand strong { font-size: 13px; }
+  .brand span { font-size: 11px; }
+  /* Menyn är en rad som går att svepa i sidled, så att den fasta toppen inte tar halva skärmen */
+  .tabs { order: 3; flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto; margin: 0 -4px; padding: 0 4px 4px;
+    mask-image: linear-gradient(to right, #000 88%, transparent); }
+  .tabs button { padding: 6px 11px; }
 }
 .tabs button {
   border: 0; background: none; color: var(--muted); font: inherit; font-weight: 600;
@@ -753,3 +758,24 @@ button.person:hover { background: var(--accent-soft); outline: 1px solid var(--e
 .glossary dd { margin: 0; }
 @media (max-width: 600px) { .glossary { grid-template-columns: 1fr; } .glossary dd { margin-bottom: 6px; } }
 #g-ord summary { cursor: pointer; }
+
+/* Mobil: ett halvår i taget i rutnätet, med en växlare mellan HT och VT */
+.half-switch { display: none; }
+@media (max-width: 600px) {
+  .half-switch { display: flex; gap: 4px; padding: 3px; margin: 4px 0 2px; background: var(--surface-2); border-radius: 999px; }
+  .half-switch button { flex: 1; border: 0; background: none; font: inherit; font-weight: 700; font-size: 13px; color: var(--muted); padding: 7px 8px; border-radius: 999px; cursor: pointer; }
+  .half-switch button.active { background: var(--surface); color: var(--accent); box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); }
+  .ygrid-wrap { min-width: 0; }
+  .grid-scroll { overflow: visible; }
+  .ygrid-wrap[data-half="ht"] :is(.terms, .periods, .ygrid) { grid-template-columns: 1fr 1fr 0 0 32px; }
+  .ygrid-wrap[data-half="vt"] :is(.terms, .periods, .ygrid) { grid-template-columns: 0 0 1fr 1fr 32px; }
+  .ygrid-wrap[data-half="ht"] [data-in="vt"], .ygrid-wrap[data-half="vt"] [data-in="ht"] { display: none; }
+  .ygrid-wrap .terms { display: none; }
+  /* Smala kurser: hela bredden till namnet. Hp syns när man klickar på kursen och i årets summa. */
+  .ygrid .pill { padding: 0 6px 0 9px; gap: 4px; }
+  .ygrid .pill .hp, .ygrid .pill > svg { display: none; }
+  /* Behörighetsmärket blir bara en prick i hörnet; texten står när man klickar på kursen */
+  .ygrid .lamp-tag { font-size: 0; padding: 0; gap: 0; top: -5px; right: 6px; left: auto; }
+  .pill-name { -webkit-line-clamp: 3; hyphens: manual; font-size: 12px; line-height: 1.15; }
+  .slot[data-in="vt"][style*="grid-column:3"] { border-left-color: transparent; }
+}

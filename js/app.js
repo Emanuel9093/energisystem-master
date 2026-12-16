@@ -57,6 +57,8 @@ const state = {
   poolLevel: "",
   poolSem: "",
   poolSort: sessionGet("es-pool-sort") || "plan",
+  // På mobil visas ett halvår i taget. Från början det halvår som pågår nu (jan–jun är VT).
+  half: sessionGet("es-half") || (new Date().getMonth() < 6 ? "vt" : "ht"),
   saveState: "",
 };
 
@@ -647,8 +649,8 @@ function yearCard(y) {
   for (let r = 0; r < rows; r++) {
     for (let p = 1; p <= 4; p++) {
       cells += occ.has(`${r}:${p}`)
-        ? `<div class="slot taken" style="grid-row:${r + 1};grid-column:${p}"></div>`
-        : `<button class="slot" style="grid-row:${r + 1};grid-column:${p}" data-slot="${r}:${p}" aria-label="Lägg till kurs i period ${p}, rad ${r + 1}">${ICONS.plus}<span class="slot-text" aria-hidden="true">Tryck här för att lägga till en kurs</span></button>`;
+        ? `<div class="slot taken" data-in="${p <= 2 ? "ht" : "vt"}" style="grid-row:${r + 1};grid-column:${p}"></div>`
+        : `<button class="slot" data-in="${p <= 2 ? "ht" : "vt"}" style="grid-row:${r + 1};grid-column:${p}" data-slot="${r}:${p}" aria-label="Lägg till kurs i period ${p}, rad ${r + 1}">${ICONS.plus}<span class="slot-text" aria-hidden="true">Tryck här för att lägga till en kurs</span></button>`;
     }
     const lockedByThick = items.some((it) => it.thick) && r < THICK_ROWS;
     cells += `<button class="row-del" style="grid-row:${r + 1};grid-column:5" data-del-row="${r}" ${rows <= 1 || lockedByThick ? "disabled" : ""} title="Ta bort rad" aria-label="Ta bort rad ${r + 1}">${ICONS.trash}</button>`;
@@ -660,7 +662,7 @@ function yearCard(y) {
     const icon = it.status === "done" ? ICONS.lock : it.status === "ongoing" ? ICONS.clock : "";
     const name = itemName(it);
     return `
-      <button class="pill ${it.status} ${it.thick ? "thick" : rowSpan > 1 ? "tall" : ""}" data-item="${esc(it.id)}"
+      <button class="pill ${it.status} ${it.thick ? "thick" : rowSpan > 1 ? "tall" : ""}" data-item="${esc(it.id)}" data-in="${it.period + it.span - 1 <= 2 ? "ht" : it.period >= 3 ? "vt" : "both"}"
         style="grid-row:${(it.thick ? 0 : it.row) + 1} / span ${rowSpan};grid-column:${it.period} / span ${it.span}"
         title="${esc(name)} – ${STATUSES[it.status]}${offPeriod(it) ? ". " + esc(offNote(it)) : ""}${esc(eligTitle(e))}">
         ${lamp(e)}${offPeriod(it) ? WARN : icon}<span class="pill-name">${esc(name)}</span><span class="hp">${itemHp(it)} hp</span>
@@ -672,13 +674,17 @@ function yearCard(y) {
       <h2>År ${y}</h2>
       <span class="year-hp">${yearHp(y)} hp</span>
     </header>
+    <div class="half-switch" role="group" aria-label="Visa hösten eller våren">
+      <button type="button" data-half="ht" class="${state.half === "ht" ? "active" : ""}">HT · period 1–2</button>
+      <button type="button" data-half="vt" class="${state.half === "vt" ? "active" : ""}">VT · period 3–4</button>
+    </div>
     <div class="grid-scroll">
-      <div class="ygrid-wrap">
+      <div class="ygrid-wrap" data-half="${state.half}">
         <div class="terms">
-          <span style="grid-column:1 / span 2">HT · termin ${ht}</span>
-          <span style="grid-column:3 / span 2">VT · termin ${vt}</span>
+          <span data-in="ht" style="grid-column:1 / span 2">HT · termin ${ht}</span>
+          <span data-in="vt" style="grid-column:3 / span 2">VT · termin ${vt}</span>
         </div>
-        <div class="periods">${[1, 2, 3, 4].map((p) => `<span>Period ${p}</span>`).join("")}</div>
+        <div class="periods">${[1, 2, 3, 4].map((p) => `<span data-in="${p <= 2 ? "ht" : "vt"}" style="grid-column:${p}">Period ${p}</span>`).join("")}</div>
         <div class="ygrid" style="grid-template-rows:repeat(${rows}, var(--row-h))">${cells}${pills}</div>
       </div>
     </div>
@@ -730,6 +736,14 @@ function bindPlan() {
   app.onclick = (ev) => {
     const t = ev.target;
     if (t.closest("#open-guide")) { markGuideSeen(); return showGuide(); }
+    const hb = t.closest("[data-half]");
+    if (hb && hb.tagName === "BUTTON") {
+      state.half = hb.dataset.half;
+      sessionSet("es-half", state.half);
+      $(".ygrid-wrap").dataset.half = state.half;
+      document.querySelectorAll(".half-switch button").forEach((b) => b.classList.toggle("active", b === hb));
+      return;
+    }
     if (t.closest("#hide-welcome")) { markGuideSeen(); return renderPlan(); }
     const yb = t.closest("[data-year]");
     if (yb) { state.year = Number(yb.dataset.year); selectSummer(null); renderPlan(); return showYearTop(); }
