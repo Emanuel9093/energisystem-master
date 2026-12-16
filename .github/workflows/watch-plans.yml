@@ -1,0 +1,40 @@
+# Kollar studieplanen på uu.se den 1:a varje månad och sparar resultatet i data/.
+# Kan också köras för hand: Actions → Bevaka studieplaner → Run workflow.
+name: Bevaka studieplaner
+
+on:
+  schedule:
+    - cron: "0 6 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Kolla sidorna
+        id: watch
+        continue-on-error: true
+        run: python scripts/watch_plans.py
+      - name: Spara resultatet
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          if git diff --cached --quiet; then
+            echo "Inget nytt att spara."
+          else
+            git commit -m "Bevakning av studieplaner $(date +%Y-%m-%d)"
+            git push
+          fi
+      - name: Misslyckades skrapningen?
+        if: steps.watch.outcome == 'failure'
+        run: |
+          echo "Någon sida gick inte att läsa. Se loggen ovan."
+          exit 1

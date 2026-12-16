@@ -781,3 +781,10 @@ button.person:hover { background: var(--accent-soft); outline: 1px solid var(--e
 
 /* Studenter från andra program: gul cirkel */
 .avatar.other, :root[data-program] .avatar.other { background: #f2b705; color: #3d2c00; }
+
+/* Bevakning av studieplanen (bara administratörer) */
+.watch-lamp { display: inline-block; width: 10px; height: 10px; margin-left: 6px; border-radius: 50%; background: #d93a2b; box-shadow: 0 0 6px rgb(217 58 43 / 0.8); vertical-align: middle; }
+.watch-card h2 .watch-lamp { margin: 0 4px 0 0; }
+.watch-diff { margin: 0 0 10px; padding: 10px; background: var(--surface-2); border-radius: 8px; font-size: 12.5px; white-space: pre-wrap; max-height: 320px; overflow: auto; }
+.watch-diff .add { color: #1e7a3c; }
+.watch-diff .del { color: #c0392b; text-decoration: line-through; }

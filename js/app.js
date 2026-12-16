@@ -2400,17 +2400,42 @@ function openPerson(id) {
 
 // ---------- Förfrågningar om konto (bara administratörer) ----------
 
+// Bevakning av studieplanerna: data/plan-watch.json skrivs av en GitHub Action varje månad.
+// Vilka ändringar administratören har kollat sparas i webbläsaren.
+const WATCH_SEEN_KEY = "es-watch-seen";
+const watchSeen = () => { try { return JSON.parse(localStorage.getItem(WATCH_SEEN_KEY)) || {}; } catch { return {}; } };
+async function loadWatch() {
+  try {
+    const r = await fetch("./data/plan-watch.json", { cache: "no-store" });
+    state.watch = r.ok ? await r.json() : null;
+  } catch { state.watch = null; }
+}
+// Sidor som har en ändring administratören inte har kollat, eller som inte gick att läsa
+function watchAlerts() {
+  const seen = watchSeen();
+  return Object.entries(state.watch?.pages || {})
+    .filter(([id, p]) => p.error || (p.changed_at && p.changed_at > (seen[id] || "")))
+    .map(([id, p]) => ({ id, ...p }));
+}
+
 async function refreshRequests() {
   try {
     state.requests = await store.loadRequests();
   } catch (e) {
     state.requests = { error: e.message, requests: [], allowed: [] };
   }
-  const open = state.requests.requests.filter((r) => r.status === "new").length
-    + (state.requests.suggestions || []).filter((x) => x.status === "new").length;
-  $("#tab-admin").innerHTML = `Förfrågningar${open ? `<span class="badge">${open}</span>` : ""}`;
+  if (!state.watch) await loadWatch();
+  updateAdminTab();
   if (state.view === "admin") renderAdmin();
 }
+
+function updateAdminTab() {
+  const open = state.requests.requests.filter((r) => r.status === "new").length
+    + (state.requests.suggestions || []).filter((x) => x.status === "new").length;
+  const lamp = watchAlerts().length ? `<span class="watch-lamp" title="Studieplanen har ändrats"></span>` : "";
+  $("#tab-admin").innerHTML = `Förfrågningar${lamp}${open ? `<span class="badge">${open}</span>` : ""}`;
+}
+
 
 const siteAddress = () => location.origin + location.pathname;
 // Mejl till den som fått sitt konto godkänt (öppnas i ens eget mejlprogram)
@@ -2459,6 +2484,25 @@ function suggestionItem(x) {
     </div>`;
 }
 
+function watchSection() {
+  const w = state.watch;
+  if (!w) return "";
+  const alerts = watchAlerts();
+  const when = (d) => new Date(d).toLocaleDateString("sv-SE", { day: "numeric", month: "long", year: "numeric" });
+  if (!alerts.length) {
+    return `<p class="muted small" style="margin:0">Studieplanen på uu.se kontrollerades senast ${esc(when(w.checked_at))}. Inga nya ändringar.</p>`;
+  }
+  return alerts.map((p) => `
+    <section class="card watch-card">
+      <h2 style="margin-top:0"><span class="watch-lamp"></span> ${p.error ? "Studieplanen gick inte att läsa" : "Studieplanen har ändrats"}</h2>
+      <p class="small" style="margin:0 0 8px"><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.name)}</a>${p.changed_at && !p.error ? `, ändring upptäckt ${esc(when(p.changed_at))}` : ""}.</p>
+      ${p.error ? `<p class="muted small">${esc(p.error)} Skriptet i scripts/watch_plans.py kan behöva uppdateras.</p>` : `
+        <p class="muted small" style="margin:0 0 6px">Rader med minus har tagits bort och rader med plus har tillkommit. Uppdatera kurserna i koden om något påverkar examenskraven.</p>
+        <pre class="watch-diff">${p.diff.map((l) => `<span class="${l[0] === "+" ? "add" : "del"}">${esc(l)}</span>`).join("\n")}${p.diff_more ? `\n… och ${p.diff_more} rader till` : ""}</pre>`}
+      ${p.error ? "" : `<button class="btn small primary" data-watch-seen="${esc(p.id)}">Jag har kollat ändringen</button>`}
+    </section>`).join("");
+}
+
 function renderAdmin(notice = null) {
   if (!state.requests) { app.innerHTML = `<p class="muted">Laddar förfrågningar…</p>`; refreshRequests(); return; }
   const { requests, allowed, error } = state.requests;
@@ -2489,6 +2533,7 @@ function renderAdmin(notice = null) {
       </div>
       ${error ? `<div class="card msg err">Kunde inte läsa förfrågningarna: ${esc(error)}. Har du kört den nya delen av supabase/schema.sql?</div>` : ""}
       ${notice ? `<div class="mail-note">${notice}</div>` : ""}
+      ${watchSection()}
       <section class="card" style="padding:0">
         <h2 class="card-title">Väntar på svar (${open.length})</h2>
         ${open.length ? open.map((r) => item(r, `
@@ -2526,6 +2571,15 @@ function renderAdmin(notice = null) {
 
   const find = (id) => requests.find((r) => String(r.id) === id);
   app.onclick = async (ev) => {
+    const ws = ev.target.closest("[data-watch-seen]");
+    if (ws) {
+      const seen = watchSeen();
+      seen[ws.dataset.watchSeen] = new Date().toISOString().slice(0, 10);
+      try { localStorage.setItem(WATCH_SEEN_KEY, JSON.stringify(seen)); } catch { /* ignorera */ }
+      updateAdminTab();
+      renderAdmin();
+      return;
+    }
     const sa = ev.target.closest("[data-sug-approve]");
     const sr = ev.target.closest("[data-sug-reject]");
     if (sa || sr) {
