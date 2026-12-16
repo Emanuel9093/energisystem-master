@@ -332,7 +332,7 @@ function renderLogin(mode = "login", message = "", email = "") {
   const remember = (() => { try { return localStorage.getItem("es-remember") !== "0"; } catch { return true; } })();
   const T = {
     login: ["Logga in", "Logga in med din e-post och ditt lösenord.", "Logga in"],
-    signup: ["Skapa konto", `Använd din skolmail (@${store.SCHOOL_DOMAIN}). Vi skickar ett mejl så att du kan bekräfta adressen.`, "Skapa konto"],
+    signup: ["Skapa konto", `Använd din skolmail (@${store.SCHOOL_DOMAIN}).`, "Skapa konto"],
     forgot: ["Glömt lösenordet?", "Ange din e-post så skickar vi en länk där du kan välja ett nytt lösenord.", "Skicka länk"],
     reset: ["Välj nytt lösenord", "Skriv ditt nya lösenord två gånger.", "Spara lösenord"],
     request: ["Begär ett konto", "Har du inte tillgång till din skolmail? Skicka en förfrågan med en annan adress. När vi har sett att du studerar vid Uppsala universitet godkänns adressen och du får ett mejl. Sedan skapar du kontot och väljer lösenord själv.", "Skicka förfrågan"],
@@ -2418,7 +2418,7 @@ function approvalMail(r) {
   const subject = "Ditt konto till Masterplaneringen är godkänt";
   const body = `Hej ${r.name || ""}!
 
-Din förfrågan är godkänd. Gå till ${siteAddress()} och välj "Skapa konto". Använd adressen ${r.email} och välj ett lösenord. Du får sedan ett mejl där du bekräftar adressen.
+Din förfrågan är godkänd. Gå till ${siteAddress()} och välj "Skapa konto". Använd adressen ${r.email} och välj ett lösenord. Får du ett mejl, klicka på länken i det för att bekräfta adressen.
 
 Hälsningar`;
   return `mailto:${encodeURIComponent(r.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
@@ -2500,6 +2500,13 @@ function renderAdmin(notice = null) {
         <h2 class="card-title">Förslag på kursändringar (${openSug.length})</h2>
         ${state.requests.suggestionsMissing ? `<p class="warn-box small" style="margin:0 16px 16px">Förslagen kan inte läsas. Kör den nya delen av supabase/schema.sql.</p>` : ""}
         ${openSug.length ? openSug.map(suggestionItem).join("") : `<p class="muted empty-pad">Inga nya förslag.</p>`}
+      </section>
+      <section class="card">
+        <h2 style="margin-top:0">Bekräftelse av e-post</h2>
+        <p class="muted small" style="margin:0 0 10px">Om nya konton måste bekräfta sin adress via mejl styrs i Supabase, under Authentication → Sign In / Providers → Email → <em>Confirm email</em>.
+        Avstängt kommer man in direkt, men vem som helst med en skolmailadress kan då skapa ett konto i någon annans namn. Slå på det om det blir ett problem.
+        Supabase gratisversion skickar bara några få mejl i timmen.</p>
+        <a class="btn small" href="https://supabase.com/dashboard/project/hcwlojzdhmgvgbtpghxw/auth/providers" target="_blank" rel="noopener">Öppna inställningen i Supabase</a>
       </section>
       <section class="card">
         <h2 style="margin-top:0">Godkända adresser</h2>
