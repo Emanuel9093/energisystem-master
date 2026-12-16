@@ -1633,8 +1633,10 @@ function poolCourseCard(c) {
           ${c.updated_by ? `<span>Ändrad av ${esc(c.updated_by)}</span>` : ""}
         </div>
         <div class="toolbar">
+          ${mine ? `<button class="btn small" data-goto-item="${esc(mine.id)}">Visa i min plan (${esc(placeText(mine).replace(/^i /, ""))})</button>`
+            : `<button class="btn small primary" data-add-to-plan="${esc(c.id)}">${ICONS.plus} Lägg till i min plan</button>`}
+          <button class="btn small" data-course-folders="${esc(c.id)}">${ICONS.folder} Lägg i mapp</button>
           <button class="btn small" data-edit-course="${esc(c.id)}">Ändra</button>
-          <button class="btn small" data-course-folders="${esc(c.id)}">${ICONS.folder} Mappar</button>
           ${pool.overridden.has(c.id) ? `<button class="btn small ghost" data-reset-course="${esc(c.id)}">Återställ till studieplanen</button>` : ""}
           ${!pool.seedIds.has(c.id) ? `<button class="btn small ghost danger" data-delete-course="${esc(c.id)}">Ta bort kursen</button>` : ""}
         </div>
@@ -1666,6 +1668,10 @@ function bindPool() {
     if (t.closest("#new-course")) return openCourseEditor(null);
     const e1 = t.closest("[data-edit-course]");
     if (e1) return openCourseEditor(courseById(e1.dataset.editCourse));
+    const add = t.closest("[data-add-to-plan]");
+    if (add) return openAddToPlan(courseById(add.dataset.addToPlan));
+    const go = t.closest("[data-goto-item]");
+    if (go) return gotoItem(go.dataset.gotoItem);
     const e2 = t.closest("[data-course-folders]");
     if (e2) return openFolderPicker(courseById(e2.dataset.courseFolders));
     const e3 = t.closest("[data-reset-course]");
@@ -1750,11 +1756,65 @@ function openFolderEditor(folder) {
   };
 }
 
+// Visa en kurs i planen: byt till Min plan, rätt år eller sommar, och öppna kursen.
+function gotoItem(id) {
+  const it = state.plan.items.find((x) => x.id === id);
+  if (!it) return;
+  state.view = "plan";
+  sessionSet("es-view", "plan");
+  if (it.summer) selectSummer(it.year); else { state.year = it.year; selectSummer(null); }
+  render();
+  scrollTo(0, 0);
+  openItem(id);
+}
+
+// Lägg till en kurs från kurspoolen: välj år och tillfälle.
+function openAddToPlan(c) {
+  const years = [...Array(state.plan.years).keys()].map((i) => i + 1);
+  const defYear = Math.min(state.plan.years, Math.max(1, c.year || state.year || 4));
+  // Tillfällen: kursens perioder, valfri period (välj period själv) och sommar
+  const opts = [
+    ...c.offerings.map((o) => ({ v: `p:${o.periods[0]}`, l: `${o.sem} period ${o.periods.join("–")}` })),
+    ...(c.anyPeriod ? [1, 2, 3, 4].map((p) => ({ v: `p:${p}`, l: `Period ${p}` })) : []),
+    ...(c.summer ? [{ v: "summer", l: "Sommaren efter året" }] : []),
+  ].filter((o, i, a) => a.findIndex((x) => x.v === o.v) === i);
+  openDialog(`
+    <form id="atp-form">
+      <div class="dlg-head">
+        <div><h2>Lägg till i min plan</h2><p class="muted small">${esc(c.name)}</p></div>
+        <button type="button" class="icon-btn" data-close aria-label="Stäng">✕</button>
+      </div>
+      ${opts.length ? `
+        <label class="field">År<select name="year">${years.map((y) => `<option value="${y}" ${y === defYear ? "selected" : ""}>År ${y}</option>`).join("")}</select></label>
+        <label class="field">När<select name="when">${opts.map((o) => `<option value="${o.v}">${esc(o.l)}</option>`).join("")}</select></label>
+        <p class="pick-err" id="atp-err"></p>`
+      : `<p class="muted">Kursen har inga perioder ifyllda i kurspoolen. Lägg till den genom att klicka på en tom ruta i planen och söka efter den.</p>`}
+      <div class="dlg-foot"><span></span>${opts.length ? `<button class="btn primary" type="submit">Lägg till</button>` : `<button type="button" class="btn" data-close>Stäng</button>`}</div>
+    </form>`);
+  const form = $("#atp-form");
+  form.onsubmit = (ev) => {
+    ev.preventDefault();
+    const year = Number(form.year.value);
+    const summer = form.when.value === "summer";
+    const period = summer ? 1 : Number(form.when.value.split(":")[1]);
+    if (summer && !state.plan.summers.includes(year)) state.plan.summers = [...state.plan.summers, year].sort();
+    const ctx = summer ? { year, period: 1, row: nextSummerRow(year), summer: true } : { year, period, row: 0 };
+    const replaces = groupItem(c);
+    const slot = slotFor(c, ctx, replaces?.year === year ? replaces.id : undefined);
+    if (slot.err) { $("#atp-err").textContent = slot.err; return; }
+    if (replaces) state.plan.items = state.plan.items.filter((x) => x !== replaces);
+    const it = addItem(year, slot.start, slot.row, { code: c.id, span: slot.span, snap: snapOf(c), ...(summer ? { summer: true, thick: false } : slot.size) }, replaces?.status || "planned");
+    dlg.close();
+    renderPool();
+    if (it && confirm(`${c.name} är tillagd ${placeText(it)}. Vill du gå till planen?`)) gotoItem(it.id);
+  };
+}
+
 function openFolderPicker(c) {
   openDialog(`
     <form id="fp-form">
       <div class="dlg-head">
-        <div><h2>Mappar</h2><p class="muted small">${esc(c.name)}</p></div>
+        <div><h2>Lägg i mapp</h2><p class="muted small">${esc(c.name)}</p></div>
         <button type="button" class="icon-btn" data-close aria-label="Stäng">✕</button>
       </div>
       <div class="checks">
